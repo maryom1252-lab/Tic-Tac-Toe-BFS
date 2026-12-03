@@ -3,9 +3,9 @@ from tkinter import messagebox
 
 # استيراد الخوارزميات الجاهزة بأمان (لو ملف مش موجود البرنامج ميقعش)
 try:
-    from BFS import bfs_move
+    from BFS import bfs_best_move
 except ImportError:
-    bfs_move = None
+    bfs_best_move = None
 
 try:
     from DFS import dfs
@@ -71,7 +71,7 @@ def check_winner(board):
 
 def is_algo_ready(algo_name):
     mapping = {
-        "BFS": bfs_move,
+        "BFS": bfs_best_move,
         "DFS": dfs,
         "DLS": dls_move,
         "IDS": ids_move,
@@ -82,14 +82,10 @@ def is_algo_ready(algo_name):
 
 # Adapter: بيوحّد طريقة استدعاء كل خوارزمية من غير ما نغير في كود صحابك
 def get_ai_move(algo_name, board):
-    if algo_name == "BFS" and bfs_move is not None:
-        move = bfs_move(board.copy())
-        # لو مفيش طريق مكسب لـ O (تعادل)، اختار أول خانة فاضية عشان ميفوتش دوره
-        if move is None:
-            for i in range(9):
-                if board[i] == "":
-                    return i
-        return move
+    if algo_name == "BFS" and bfs_best_move is not None:
+        # كود BFS الجديد شغال بـ None مش "" فبنحوّل اللوحة ليه أوتوماتيك
+        none_board = [None if cell == "" else cell for cell in board]
+        return bfs_best_move(none_board)
 
     elif algo_name == "DFS" and dfs is not None:
         # كود DFS شغال بمسافة " " مش "" فبنحوّل اللوحة ليه أوتوماتيك
@@ -139,7 +135,7 @@ class UnifiedTicTacToe:
         ).pack()
 
         tk.Label(
-            container, text="CHOOSE AN AI ALGORITHM & PLAY",
+            container, text="CHALLENGE THE AI",
             font=("Arial", 9, "bold"), bg=BG, fg=CYAN
         ).pack(pady=(2, 10))
 
