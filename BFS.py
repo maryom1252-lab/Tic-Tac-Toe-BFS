@@ -1,5 +1,4 @@
 import tkinter as tk
-from tkinter import messagebox
 from collections import deque
 
 # ==============================
@@ -8,6 +7,7 @@ from collections import deque
 
 HUMAN = "X"
 AI = "O"
+
 
 def check_winner(board):
     winning_positions = [
@@ -114,255 +114,245 @@ def bfs_best_move(board):
     return None
 
 
-# ==============================
-# GUI DESIGN
-# ==============================
+if __name__ == "__main__":
+    # ==============================
+    # GUI DESIGN
+    # ==============================
 
-root = tk.Tk()
-root.title("Tic Tac Toe | BFS AI")
-root.geometry("450x650")
-root.configure(bg="#101B50")
-root.resizable(True, True)
+    root = tk.Tk()
+    root.title("Tic Tac Toe | BFS AI")
+    root.geometry("450x650")
+    root.configure(bg="#101B50")
+    root.resizable(True, True)
 
-BG = "#101B50"
-BOX = "#3858A6"
-PINK = "#FF5CA8"
-CYAN = "#40E6E6"
-WHITE = "#FFFFFF"
-PURPLE = "#8650EF"
-
-board = [None] * 9
-buttons = []
-game_over = False
-thinking = False
-
-
-# ==============================
-# TITLE
-# ==============================
-
-title = tk.Label(
-    root,
-    text="TIC TAC TOE",
-    font=("Arial", 30, "bold"),
-    bg=BG,
-    fg=WHITE
-)
-title.pack(pady=(25, 5))
-
-subtitle = tk.Label(
-    root,
-    text="CHALLENGE THE AI",
-    font=("Arial", 16, "bold"),
-    bg=BG,
-    fg=CYAN
-)
-subtitle.pack(pady=5)
-
-algorithm = tk.Label(
-    root,
-    text="AI ALGORITHM  |  BREADTH FIRST SEARCH",
-    font=("Arial", 12, "bold"),
-    bg=BOX,
-    fg=WHITE,
-    padx=12,
-    pady=15
-)
-algorithm.pack(fill="x", padx=25, pady=20)
-
-
-# ==============================
-# PLAYER INFORMATION
-# ==============================
-
-players = tk.Frame(root, bg=BG)
-players.pack(pady=10)
-
-tk.Label(
-    players,
-    text="X  YOU",
-    font=("Arial", 19, "bold"),
-    bg=BG,
-    fg=PINK
-).pack(side="left", padx=35)
-
-tk.Label(
-    players,
-    text="O  AI",
-    font=("Arial", 19, "bold"),
-    bg=BG,
-    fg=CYAN
-).pack(side="left", padx=35)
-
-
-status = tk.Label(
-    root,
-    text="YOUR TURN",
-    font=("Arial", 21, "bold"),
-    bg=BG,
-    fg=CYAN
-)
-status.pack(pady=15)
-
-
-# ==============================
-# GAME FUNCTIONS
-# ==============================
-
-def finish_game():
-    global game_over
-
-    winner = check_winner(board)
-
-    if winner == HUMAN:
-        status.config(text="YOU WIN!", fg=PINK)
-        game_over = True
-
-    elif winner == AI:
-        status.config(text="COMPUTER WINS!", fg=CYAN)
-        game_over = True
-
-    elif None not in board:
-        status.config(text="IT'S A DRAW!", fg=WHITE)
-        game_over = True
-
-    return game_over
-
-
-def computer_move():
-    global thinking
-
-    if game_over:
-        thinking = False
-        return
-
-    status.config(text="AI IS THINKING...", fg=CYAN)
-    root.update_idletasks()
-
-    move = bfs_best_move(board)
-
-    if move is not None:
-        board[move] = AI
-        buttons[move].config(
-            text="O",
-            fg=CYAN,
-            disabledforeground=CYAN,
-            state="disabled"
-        )
-
-    thinking = False
-
-    if not finish_game():
-        status.config(text="YOUR TURN", fg=CYAN)
-
-
-def player_move(position):
-    global thinking
-
-    if game_over or thinking or board[position] is not None:
-        return
-
-    board[position] = HUMAN
-
-    buttons[position].config(
-        text="X",
-        fg=PINK,
-        disabledforeground=PINK,
-        state="disabled"
-    )
-
-    if finish_game():
-        return
-
-    thinking = True
-    status.config(text="AI IS THINKING...", fg=CYAN)
-
-    root.after(300, computer_move)
-
-
-# ==============================
-# GAME BOARD
-# ==============================
-
-game_frame = tk.Frame(root, bg=BG)
-game_frame.pack(pady=8)
-
-for i in range(9):
-    button = tk.Button(
-        game_frame,
-        text="",
-        font=("Arial", 30, "bold"),
-        width=3,
-        height=1,
-        bg=BOX,
-        fg=WHITE,
-        activebackground="#506DBA",
-        relief="flat",
-        bd=0,
-        command=lambda pos=i: player_move(pos)
-    )
-
-    button.grid(
-        row=i // 3,
-        column=i % 3,
-        padx=4,
-        pady=4
-    )
-
-    buttons.append(button)
-
-
-# ==============================
-# NEW GAME
-# ==============================
-
-def new_game():
-    global board, game_over, thinking
+    BG = "#101B50"
+    BOX = "#3858A6"
+    PINK = "#FF5CA8"
+    CYAN = "#40E6E6"
+    WHITE = "#FFFFFF"
+    PURPLE = "#8650EF"
 
     board = [None] * 9
+    buttons = []
     game_over = False
     thinking = False
 
-    for button in buttons:
-        button.config(
-            text="",
-            state="normal",
-            fg=WHITE
+    # ==============================
+    # TITLE
+    # ==============================
+
+    title = tk.Label(
+        root,
+        text="TIC TAC TOE",
+        font=("Arial", 30, "bold"),
+        bg=BG,
+        fg=WHITE
+    )
+    title.pack(pady=(25, 5))
+
+    subtitle = tk.Label(
+        root,
+        text="CHALLENGE THE AI",
+        font=("Arial", 16, "bold"),
+        bg=BG,
+        fg=CYAN
+    )
+    subtitle.pack(pady=5)
+
+    algorithm = tk.Label(
+        root,
+        text="AI ALGORITHM  |  BREADTH FIRST SEARCH",
+        font=("Arial", 12, "bold"),
+        bg=BOX,
+        fg=WHITE,
+        padx=12,
+        pady=15
+    )
+    algorithm.pack(fill="x", padx=25, pady=20)
+
+    # ==============================
+    # PLAYER INFORMATION
+    # ==============================
+
+    players = tk.Frame(root, bg=BG)
+    players.pack(pady=10)
+
+    tk.Label(
+        players,
+        text="X  YOU",
+        font=("Arial", 19, "bold"),
+        bg=BG,
+        fg=PINK
+    ).pack(side="left", padx=35)
+
+    tk.Label(
+        players,
+        text="O  AI",
+        font=("Arial", 19, "bold"),
+        bg=BG,
+        fg=CYAN
+    ).pack(side="left", padx=35)
+
+    status = tk.Label(
+        root,
+        text="YOUR TURN",
+        font=("Arial", 21, "bold"),
+        bg=BG,
+        fg=CYAN
+    )
+    status.pack(pady=15)
+
+    # ==============================
+    # GAME FUNCTIONS
+    # ==============================
+
+    def finish_game():
+        global game_over
+
+        winner = check_winner(board)
+
+        if winner == HUMAN:
+            status.config(text="YOU WIN!", fg=PINK)
+            game_over = True
+
+        elif winner == AI:
+            status.config(text="COMPUTER WINS!", fg=CYAN)
+            game_over = True
+
+        elif None not in board:
+            status.config(text="IT'S A DRAW!", fg=WHITE)
+            game_over = True
+
+        return game_over
+
+    def computer_move():
+        global thinking
+
+        if game_over:
+            thinking = False
+            return
+
+        status.config(text="AI IS THINKING...", fg=CYAN)
+        root.update_idletasks()
+
+        move = bfs_best_move(board)
+
+        if move is not None:
+            board[move] = AI
+            buttons[move].config(
+                text="O",
+                fg=CYAN,
+                disabledforeground=CYAN,
+                state="disabled"
+            )
+
+        thinking = False
+
+        if not finish_game():
+            status.config(text="YOUR TURN", fg=CYAN)
+
+    def player_move(position):
+        global thinking
+
+        if game_over or thinking or board[position] is not None:
+            return
+
+        board[position] = HUMAN
+
+        buttons[position].config(
+            text="X",
+            fg=PINK,
+            disabledforeground=PINK,
+            state="disabled"
         )
 
-    status.config(text="YOUR TURN", fg=CYAN)
+        if finish_game():
+            return
 
+        thinking = True
+        status.config(text="AI IS THINKING...", fg=CYAN)
 
-new_button = tk.Button(
-    root,
-    text="NEW GAME",
-    font=("Arial", 16, "bold"),
-    bg=PURPLE,
-    fg=WHITE,
-    activebackground="#A16BFF",
-    activeforeground=WHITE,
-    relief="flat",
-    bd=0,
-    width=16,
-    height=2,
-    command=new_game
-)
+        root.after(300, computer_move)
 
-new_button.pack(pady=10)
+    # ==============================
+    # GAME BOARD
+    # ==============================
 
+    game_frame = tk.Frame(root, bg=BG)
+    game_frame.pack(pady=8)
 
-footer = tk.Label(
-    root,
-    text="POWERED BY BFS ALGORITHM",
-    font=("Arial", 10, "bold"),
-    bg=BG,
-    fg=WHITE
-)
-footer.pack(pady=5)
+    for i in range(9):
+        button = tk.Button(
+            game_frame,
+            text="",
+            font=("Arial", 30, "bold"),
+            width=3,
+            height=1,
+            bg=BOX,
+            fg=WHITE,
+            activebackground="#506DBA",
+            relief="flat",
+            bd=0,
+            command=lambda pos=i: player_move(pos)
+        )
 
+        button.grid(
+            row=i // 3,
+            column=i % 3,
+            padx=4,
+            pady=4
+        )
 
-# ==============================
-# RUN APPLICATION
-# ==============================
+        buttons.append(button)
 
-root.mainloop()
+    # ==============================
+    # NEW GAME
+    # ==============================
+
+    def new_game():
+        global board, game_over, thinking
+
+        board = [None] * 9
+        game_over = False
+        thinking = False
+
+        for button in buttons:
+            button.config(
+                text="",
+                state="normal",
+                fg=WHITE
+            )
+
+        status.config(text="YOUR TURN", fg=CYAN)
+
+    new_button = tk.Button(
+        root,
+        text="NEW GAME",
+        font=("Arial", 16, "bold"),
+        bg=PURPLE,
+        fg=WHITE,
+        activebackground="#A16BFF",
+        activeforeground=WHITE,
+        relief="flat",
+        bd=0,
+        width=16,
+        height=2,
+        command=new_game
+    )
+
+    new_button.pack(pady=10)
+
+    footer = tk.Label(
+        root,
+        text="POWERED BY BFS ALGORITHM",
+        font=("Arial", 10, "bold"),
+        bg=BG,
+        fg=WHITE
+    )
+    footer.pack(pady=5)
+
+    # ==============================
+    # RUN APPLICATION
+    # ==============================
+
+    root.mainloop()
