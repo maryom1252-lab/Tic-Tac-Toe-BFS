@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/*.py": {
+      "includeFiles": "*.py"
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/web/index.html" },
+    { "source": "/style.css", "destination": "/web/style.css" },
+    { "source": "/app.js", "destination": "/web/app.js" },
+    { "source": "/favicon.ico", "destination": "/web/favicon.svg" }
+  ]
+}
