@@ -23,24 +23,25 @@ def check_winner(board):
     return None
 
 
-def get_result(board):
+def get_result(board, depth=0):
     winner = check_winner(board)
 
     if winner == AI:
-        return 1
+        return 10 - depth
     if winner == HUMAN:
-        return -1
+        return depth - 10
     if None not in board:
         return 0
 
     return None
 
 
-def bfs_best_move(board):
+def bfs_best_move(board, return_stats=False):
     # Each node represents a possible game state
     nodes = [{
         "board": tuple(board),
         "turn": AI,
+        "depth": 0,
         "children": [],
         "value": None
     }]
@@ -55,7 +56,7 @@ def bfs_best_move(board):
         index = queue.popleft()
         node = nodes[index]
 
-        result = get_result(node["board"])
+        result = get_result(node["board"], node["depth"])
 
         if result is not None:
             node["value"] = result
@@ -63,13 +64,13 @@ def bfs_best_move(board):
 
         for position in move_order:
             if node["board"][position] is None:
-
                 new_board = list(node["board"])
                 new_board[position] = node["turn"]
 
                 child = {
                     "board": tuple(new_board),
                     "turn": HUMAN if node["turn"] == AI else AI,
+                    "depth": node["depth"] + 1,
                     "children": [],
                     "value": None
                 }
@@ -79,6 +80,10 @@ def bfs_best_move(board):
 
                 node["children"].append(child_index)
                 queue.append(child_index)
+
+    if not nodes[0]["children"]:
+        stats = {"nodes": len(nodes), "depth": 0}
+        return (None, stats) if return_stats else None
 
     # Evaluate states from bottom to top
     for index in range(len(nodes) - 1, -1, -1):
@@ -98,20 +103,26 @@ def bfs_best_move(board):
             node["value"] = min(child_values)
 
     # Select the best move for AI
-    best_child = max(
+    best_value = max(
         nodes[child]["value"]
         for child in nodes[0]["children"]
     )
 
+    best_move = None
     for child in nodes[0]["children"]:
-        if nodes[child]["value"] == best_child:
+        if nodes[child]["value"] == best_value:
             new_board = nodes[child]["board"]
-
             for i in range(9):
                 if board[i] is None and new_board[i] == AI:
-                    return i
+                    best_move = i
+                    break
+            break
 
-    return None
+    if return_stats:
+        stats = {"nodes": len(nodes), "depth": nodes[-1]["depth"]}
+        return best_move, stats
+
+    return best_move
 
 
 if __name__ == "__main__":
@@ -136,6 +147,7 @@ if __name__ == "__main__":
     buttons = []
     game_over = False
     thinking = False
+    after_id = None
 
     # ==============================
     # TITLE
@@ -226,7 +238,8 @@ if __name__ == "__main__":
         return game_over
 
     def computer_move():
-        global thinking
+        global thinking, after_id
+        after_id = None
 
         if game_over:
             thinking = False
@@ -252,7 +265,7 @@ if __name__ == "__main__":
             status.config(text="YOUR TURN", fg=CYAN)
 
     def player_move(position):
-        global thinking
+        global thinking, after_id
 
         if game_over or thinking or board[position] is not None:
             return
@@ -272,7 +285,7 @@ if __name__ == "__main__":
         thinking = True
         status.config(text="AI IS THINKING...", fg=CYAN)
 
-        root.after(300, computer_move)
+        after_id = root.after(300, computer_move)
 
     # ==============================
     # GAME BOARD
@@ -310,7 +323,11 @@ if __name__ == "__main__":
     # ==============================
 
     def new_game():
-        global board, game_over, thinking
+        global board, game_over, thinking, after_id
+
+        if after_id is not None:
+            root.after_cancel(after_id)
+            after_id = None
 
         board = [None] * 9
         game_over = False

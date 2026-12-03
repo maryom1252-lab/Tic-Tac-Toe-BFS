@@ -1,4 +1,3 @@
-
 import tkinter as tk
 from tkinter import messagebox
 
@@ -6,6 +5,8 @@ from tkinter import messagebox
 
 board = [" "] * 9
 game_over = False
+thinking = False
+after_id = None
 
 HUMAN = "X"
 COMPUTER = "O"
@@ -23,7 +24,6 @@ MUTED = "#929BB8"
 # Check Winner
 
 def check_winner(board):
-
     winning_combinations = [
         (0, 1, 2), (3, 4, 5), (6, 7, 8),
         (0, 3, 6), (1, 4, 7), (2, 5, 8),
@@ -42,7 +42,11 @@ def check_winner(board):
 
 # DFS Algorithm
 
-def dfs(board, player, depth=0):
+def dfs(board, player, depth=0, stats=None):
+    if stats is not None:
+        stats["nodes"] += 1
+        if depth > stats["depth"]:
+            stats["depth"] = depth
 
     winner = check_winner(board)
 
@@ -59,17 +63,12 @@ def dfs(board, player, depth=0):
 
     # Computer maximizes score
     if player == COMPUTER:
-
         best_score = float("-inf")
 
         for i in range(9):
-
             if board[i] == " ":
-
                 board[i] = COMPUTER
-
-                score, _ = dfs(board, HUMAN, depth + 1)
-
+                score, _ = dfs(board, HUMAN, depth + 1, stats)
                 board[i] = " "
 
                 if score > best_score:
@@ -80,17 +79,12 @@ def dfs(board, player, depth=0):
 
     # Human minimizes score
     else:
-
         best_score = float("inf")
 
         for i in range(9):
-
             if board[i] == " ":
-
                 board[i] = HUMAN
-
-                score, _ = dfs(board, COMPUTER, depth + 1)
-
+                score, _ = dfs(board, COMPUTER, depth + 1, stats)
                 board[i] = " "
 
                 if score < best_score:
@@ -100,14 +94,21 @@ def dfs(board, player, depth=0):
         return best_score, best_move
 
 
+def dfs_move(board, return_stats=False):
+    stats = {"nodes": 0, "depth": 0}
+    _, move = dfs(board.copy(), COMPUTER, 0, stats)
+
+    if return_stats:
+        return move, stats
+    return move
+
+
 # Draw Board
 
 def draw_board():
-
     canvas.delete("all")
 
     for i in range(9):
-
         row = i // 3
         col = i % 3
 
@@ -118,7 +119,7 @@ def draw_board():
 
         color = EMPTY
 
-        if board[i] == " " and not game_over:
+        if board[i] == " " and not game_over and not thinking:
             color = HOVER if hovered == i else EMPTY
 
         # Cell Background
@@ -130,7 +131,6 @@ def draw_board():
 
         # Draw X
         if board[i] == HUMAN:
-
             canvas.create_line(
                 x1 + 29, y1 + 29,
                 x2 - 29, y2 - 29,
@@ -149,7 +149,6 @@ def draw_board():
 
         # Draw O
         elif board[i] == COMPUTER:
-
             canvas.create_oval(
                 x1 + 27, y1 + 27,
                 x2 - 27, y2 - 27,
@@ -162,8 +161,8 @@ def draw_board():
 
 hovered = None
 
-def on_hover(event):
 
+def on_hover(event):
     global hovered
 
     col = int(event.x // 116)
@@ -178,7 +177,6 @@ def on_hover(event):
 
 
 def on_leave(event):
-
     global hovered
 
     hovered = None
@@ -188,18 +186,18 @@ def on_leave(event):
 # Computer Move
 
 def computer_move():
-
-    global game_over
+    global game_over, thinking, after_id
+    after_id = None
 
     if game_over:
+        thinking = False
         return
 
-    score, move = dfs(board, COMPUTER)
+    _, move = dfs(board, COMPUTER)
+    thinking = False
 
-    if move is not None:
-
+    if move is not None and board[move] == " ":
         board[move] = COMPUTER
-
         draw_board()
         check_game()
 
@@ -207,10 +205,9 @@ def computer_move():
 # Human Move
 
 def human_move(event):
+    global game_over, thinking, after_id
 
-    global game_over
-
-    if game_over:
+    if game_over or thinking:
         return
 
     col = int(event.x // 116)
@@ -230,81 +227,53 @@ def human_move(event):
     check_game()
 
     if not game_over:
-
+        thinking = True
         status_label.config(
             text="COMPUTER IS THINKING...",
             fg=CYAN
         )
 
-        root.after(400, computer_move)
+        after_id = root.after(400, computer_move)
 
 
 # Check Game Status
 
 def check_game():
-
     global game_over
 
     winner = check_winner(board)
 
     if winner == HUMAN:
-
         game_over = True
-
-        status_label.config(
-            text="YOU WIN!",
-            fg=PINK
-        )
-
-        messagebox.showinfo(
-            "Game Over",
-            "Congratulations! You Win!"
-        )
+        status_label.config(text="YOU WIN!", fg=PINK)
+        messagebox.showinfo("Game Over", "Congratulations! You Win!")
 
     elif winner == COMPUTER:
-
         game_over = True
-
-        status_label.config(
-            text="COMPUTER WINS!",
-            fg=CYAN
-        )
-
-        messagebox.showinfo(
-            "Game Over",
-            "Computer Wins!"
-        )
+        status_label.config(text="COMPUTER WINS!", fg=CYAN)
+        messagebox.showinfo("Game Over", "Computer Wins!")
 
     elif winner == "Draw":
-
         game_over = True
-
-        status_label.config(
-            text="IT'S A DRAW!",
-            fg=WHITE
-        )
-
-        messagebox.showinfo(
-            "Game Over",
-            "It's a Draw!"
-        )
+        status_label.config(text="IT'S A DRAW!", fg=WHITE)
+        messagebox.showinfo("Game Over", "It's a Draw!")
 
     else:
-
-        status_label.config(
-            text="YOUR TURN",
-            fg=WHITE
-        )
+        status_label.config(text="YOUR TURN", fg=WHITE)
 
 
 # Reset Game
 
 def reset_game():
+    global board, game_over, thinking, hovered, after_id
 
-    global board, game_over, hovered
+    if after_id is not None:
+        root.after_cancel(after_id)
+        after_id = None
 
     board = [" "] * 9
     game_over = False
+    thinking = False
     hovered = None
 
     draw_board()
@@ -324,9 +293,6 @@ if __name__ == "__main__":
     root.resizable(False, False)
     root.configure(bg=BG)
 
-
-    # Title
-
     title = tk.Label(
         root,
         text="TIC TAC TOE",
@@ -334,11 +300,7 @@ if __name__ == "__main__":
         bg=BG,
         fg=WHITE
     )
-
     title.pack(pady=(15, 3))
-
-
-    # Subtitle
 
     subtitle = tk.Label(
         root,
@@ -347,19 +309,9 @@ if __name__ == "__main__":
         bg=BG,
         fg=CYAN
     )
-
     subtitle.pack(pady=3)
 
-
-    # Algorithm Card
-
-    algorithm_frame = tk.Frame(
-        root,
-        bg=CARD,
-        padx=18,
-        pady=10
-    )
-
+    algorithm_frame = tk.Frame(root, bg=CARD, padx=18, pady=10)
     algorithm_frame.pack(pady=10)
 
     algorithm_label = tk.Label(
@@ -369,41 +321,26 @@ if __name__ == "__main__":
         bg=CARD,
         fg=MUTED
     )
-
     algorithm_label.pack()
 
-
-    # Player Information
-
-    players_frame = tk.Frame(
-        root,
-        bg=BG
-    )
-
+    players_frame = tk.Frame(root, bg=BG)
     players_frame.pack(pady=7)
 
-    player_x = tk.Label(
+    tk.Label(
         players_frame,
         text="  X  YOU  ",
         font=("Arial", 13, "bold"),
         bg=BG,
         fg=PINK
-    )
+    ).pack(side="left", padx=25)
 
-    player_x.pack(side="left", padx=25)
-
-    player_o = tk.Label(
+    tk.Label(
         players_frame,
         text="  O  AI  ",
         font=("Arial", 13, "bold"),
         bg=BG,
         fg=CYAN
-    )
-
-    player_o.pack(side="left", padx=25)
-
-
-    # Game Status
+    ).pack(side="left", padx=25)
 
     status_label = tk.Label(
         root,
@@ -412,11 +349,7 @@ if __name__ == "__main__":
         bg=BG,
         fg=WHITE
     )
-
     status_label.pack(pady=7)
-
-
-    # Game Board
 
     canvas = tk.Canvas(
         root,
@@ -425,7 +358,6 @@ if __name__ == "__main__":
         bg=BG,
         highlightthickness=0
     )
-
     canvas.pack(pady=5)
 
     canvas.bind("<Button-1>", human_move)
@@ -433,9 +365,6 @@ if __name__ == "__main__":
     canvas.bind("<Leave>", on_leave)
 
     draw_board()
-
-
-    # New Game Button
 
     reset_button = tk.Button(
         root,
@@ -452,11 +381,7 @@ if __name__ == "__main__":
         cursor="hand2",
         command=reset_game
     )
-
     reset_button.pack(pady=8)
-
-
-    # Footer
 
     footer = tk.Label(
         root,
@@ -465,10 +390,6 @@ if __name__ == "__main__":
         bg=BG,
         fg=MUTED
     )
-
     footer.pack(pady=3)
-
-
-    # Run Application
 
     root.mainloop()
