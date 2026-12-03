@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OX Lab — AI Search Benchmark</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <span class="mark-x">X</span><span class="mark-o">O</span>
+        </span>
+        <div class="brand-text">
+          <h1>Tic-Tac-Toe Lab</h1>
+          <p>Classical AI Search Algorithms</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="compareBtn" class="icon-pill" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Compare</span>
+        </button>
+
+        <button id="soundBtn" class="icon-btn" type="button" title="Toggle sound" aria-label="Toggle sound">
+          <svg id="soundOnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundOffIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="themeBtn" class="icon-btn" type="button" title="Switch light / dark" aria-label="Switch theme">
+          <svg id="moonIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg id="sunIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="workbench">
+      <section class="stage-card">
+        <div class="algo-selector-wrap">
+          <div class="row-between">
+            <span class="kicker">SEARCH METHOD</span>
+            <span class="owner-tag" id="ownerTag"></span>
+          </div>
+          <div id="algoTabs" class="algo-tabs" role="tablist"></div>
+        </div>
+
+        <div id="dlsControl" class="dls-control hidden">
+          <span class="dls-label">Depth Limit (l)</span>
+          <div id="dlsLevels" class="dls-levels"></div>
+        </div>
+
+        <div class="status-strip">
+          <div class="status-pill" id="statusPill">
+            <span class="status-dot"></span>
+            <span id="statusText">Your turn — play X</span>
+          </div>
+          <span class="key-hint">Keys 1–9</span>
+        </div>
+
+        <div class="board-stage" id="boardStage">
+          <div class="board-grid" id="boardGrid" role="grid" aria-busy="false"></div>
+          <svg class="win-overlay" id="winOverlay" aria-hidden="true"></svg>
+        </div>
+
+        <div class="stage-footer">
+          <button id="newRoundBtn" class="btn-primary" type="button">
+            <span>New Round</span>
+            <kbd>R</kbd>
+          </button>
+          <button id="resetScoresBtn" class="btn-ghost" type="button">Reset Score</button>
+        </div>
+      </section>
+
+      <aside class="telemetry-col">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="kicker">SESSION SCORE</span>
+            <span class="mono-tag" id="roundCounter">ROUND 01</span>
+          </div>
+          <div class="score-grid">
+            <div class="score-box score-x">
+              <span class="score-label">YOU (X)</span>
+              <strong id="scoreHuman" class="score-val">0</strong>
+            </div>
+            <div class="score-box">
+              <span class="score-label">DRAWS</span>
+              <strong id="scoreDraw" class="score-val">0</strong>
+            </div>
+            <div class="score-box score-o">
+              <span class="score-label">AI (O)</span>
+              <strong id="scoreAi" class="score-val">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="kicker">LAST MOVE TELEMETRY</span>
+            <span class="mono-tag" id="activeAlgoTag">IDS</span>
+          </div>
+          <div class="metrics-row">
+            <div class="metric-item">
+              <span class="metric-label">Response</span>
+              <strong id="metricTime" class="metric-val">—</strong>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Nodes</span>
+              <strong id="metricNodes" class="metric-val">—</strong>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Depth</span>
+              <strong id="metricDepth" class="metric-val">—</strong>
+            </div>
+          </div>
+
+          <div class="algo-spec">
+            <div class="spec-head">
+              <strong id="specTitle">—</strong>
+              <span id="specType" class="spec-badge">—</span>
+            </div>
+            <p id="specNote" class="spec-note"></p>
+            <div class="spec-pills">
+              <span>Structure: <b id="specStructure">—</b></span>
+              <span>Time: <b id="specTime">—</b></span>
+              <span>Space: <b id="specSpace">—</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="kicker">MOVE TRACE</span>
+            <button id="clearLogBtn" class="link-btn" type="button">Clear</button>
+          </div>
+          <ul id="moveLog" class="move-log">
+            <li class="log-empty">Play a move to record live search metrics.</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="compareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="kicker">LIVE BENCHMARK</span>
+          <h2>Algorithm Comparison</h2>
+        </div>
+        <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div id="chartSection" class="chart-section"></div>
+
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>Owner</th>
+              <th>Moves</th>
+              <th>Avg Time</th>
+              <th>Avg Nodes</th>
+              <th>Space</th>
+            </tr>
+          </thead>
+          <tbody id="compareTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-foot">
+        <button id="clearHistoryBtn" class="btn-ghost" type="button">Clear Log</button>
+        <button id="doneModalBtn" class="btn-primary" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

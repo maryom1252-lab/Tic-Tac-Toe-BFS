@@ -33,7 +33,10 @@ def check_winner(board):
 
 
 # Depth-Limited Search (DLS) with depth cutoff
-def dls(board, player, depth, limit):
+def dls(board, player, depth, limit, stats=None):
+    if stats is not None:
+        stats["nodes"] += 1
+
     winner = check_winner(board)
 
     if winner == COMPUTER:
@@ -57,7 +60,7 @@ def dls(board, player, depth, limit):
         for i in range(9):
             if board[i] == "":
                 board[i] = COMPUTER
-                score, _ = dls(board, HUMAN, depth + 1, limit)
+                score, _ = dls(board, HUMAN, depth + 1, limit, stats)
                 board[i] = ""  # Backtracking
 
                 if score > best_score:
@@ -72,7 +75,7 @@ def dls(board, player, depth, limit):
         for i in range(9):
             if board[i] == "":
                 board[i] = HUMAN
-                score, _ = dls(board, COMPUTER, depth + 1, limit)
+                score, _ = dls(board, COMPUTER, depth + 1, limit, stats)
                 board[i] = ""  # Backtracking
 
                 if score < best_score:
@@ -83,20 +86,24 @@ def dls(board, player, depth, limit):
 
 
 # Iterative Deepening Search (IDS): repeat DLS with limit = 1, 2, ..., max_depth
-def ids_move(board):
+def ids_move(board, return_stats=False):
     max_depth = board.count("")
     best_move = None
+    stats = {"nodes": 0, "depth": 0}
 
     for limit in range(1, max_depth + 1):
-        score, move = dls(board.copy(), COMPUTER, 0, limit)
+        stats["depth"] = limit
+        score, move = dls(board.copy(), COMPUTER, 0, limit, stats)
 
         if move is not None:
             best_move = move
 
         # Guaranteed winning path found at this depth -> stop early (Optimal)
         if score > 0:
-            return best_move
+            break
 
+    if return_stats:
+        return best_move, stats
     return best_move
 
 
@@ -117,7 +124,6 @@ class TicTacToeIDS:
         container = tk.Frame(root, bg=BG, padx=26, pady=16)
         container.pack()
 
-        # Title
         tk.Label(
             container,
             text="TIC TAC TOE",
@@ -126,7 +132,6 @@ class TicTacToeIDS:
             fg=WHITE,
         ).pack(pady=(4, 2))
 
-        # Subtitle
         tk.Label(
             container,
             text="CHALLENGE THE AI",
@@ -135,7 +140,6 @@ class TicTacToeIDS:
             fg=CYAN,
         ).pack(pady=3)
 
-        # Algorithm Card
         algorithm_frame = tk.Frame(container, bg=CARD, padx=18, pady=10)
         algorithm_frame.pack(pady=10)
 
@@ -147,7 +151,6 @@ class TicTacToeIDS:
             fg=MUTED,
         ).pack()
 
-        # Player Information
         players_frame = tk.Frame(container, bg=BG)
         players_frame.pack(pady=6)
 
@@ -167,7 +170,6 @@ class TicTacToeIDS:
             fg=CYAN,
         ).pack(side="left", padx=25)
 
-        # Game Status
         self.status_label = tk.Label(
             container,
             text="YOUR TURN",
@@ -177,7 +179,6 @@ class TicTacToeIDS:
         )
         self.status_label.pack(pady=7)
 
-        # Game Board
         self.canvas = tk.Canvas(
             container,
             width=354,
@@ -193,7 +194,6 @@ class TicTacToeIDS:
 
         self.draw_board()
 
-        # New Game Button
         tk.Button(
             container,
             text="NEW GAME",
@@ -210,7 +210,6 @@ class TicTacToeIDS:
             command=self.reset_game,
         ).pack(pady=10)
 
-        # Footer
         tk.Label(
             container,
             text="POWERED BY IDS ALGORITHM",
