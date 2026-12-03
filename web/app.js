@@ -31,6 +31,7 @@
     history: {},
     moveLog: [],
     lastBenchmark: null,
+    benchmarking: false,
     modalTab: "benchmark",
     soundEnabled: true,
   };
@@ -383,6 +384,11 @@
     state.winningLine = null;
 
     $("winOverlay").innerHTML = "";
+    $("metricTime").textContent = "—";
+    $("metricNodes").textContent = "—";
+    $("metricMem").textContent = "—";
+    $("metricDepth").textContent = "—";
+    $("inspectText").textContent = "Move undone — waiting for next move.";
     rebuildBoardDOM();
     setStatus("Move undone — your turn (X)");
     updateScoreboard();
@@ -485,6 +491,7 @@
   }
 
   async function runBoardBenchmark() {
+    if (state.benchmarking) return;
     if (state.thinking) {
       showToast("Wait for the current search to finish");
       return;
@@ -493,9 +500,16 @@
       showToast("Round finished — click Undo or New Round to benchmark");
       return;
     }
+    if (state.aiRunning) stopAiLoop();
 
-    const player = state.mode === "ai_vs_ai" ? state.aiTurn : "O";
+    const countX = state.board.filter((c) => c === "X").length;
+    const countO = state.board.filter((c) => c === "O").length;
+    const player = state.mode === "ai_vs_ai" ? state.aiTurn : (countX > countO ? "O" : "X");
     const empty = state.board.filter((c) => c === "").length;
+
+    state.benchmarking = true;
+    $("benchmarkBtn").disabled = true;
+    $("rerunBenchmarkBtn").disabled = true;
     showToast(empty === 9 ? "Benchmarking full empty board (may take a few seconds)..." : "Running benchmark on current board...");
 
     try {
@@ -517,6 +531,10 @@
       $("compareModal").classList.remove("hidden");
     } catch (err) {
       showToast(err.message || "Benchmark error");
+    } finally {
+      state.benchmarking = false;
+      $("benchmarkBtn").disabled = false;
+      $("rerunBenchmarkBtn").disabled = false;
     }
   }
 
@@ -695,6 +713,7 @@
     $("aiFooter").classList.toggle("hidden", isHuman);
     $("shortcutHint").textContent = isHuman ? "1–9 · Z Undo · R Reset" : "AI vs AI Live Arena";
 
+    updateAlgoSpecById(isHuman ? state.currentAlgo : state.aiX);
     updateDlsVisibility();
     resetRound(false);
   }
