@@ -316,159 +316,159 @@ def reset_game():
 
 
 # GUI DESIGN
+if __name__ == "__main__":
+    root = tk.Tk()
 
-root = tk.Tk()
-
-root.title("Tic Tac Toe | DFS AI")
-root.geometry("430x730")
-root.resizable(False, False)
-root.configure(bg=BG)
-
-
-# Title
-
-title = tk.Label(
-    root,
-    text="TIC TAC TOE",
-    font=("Arial", 27, "bold"),
-    bg=BG,
-    fg=WHITE
-)
-
-title.pack(pady=(15, 3))
+    root.title("Tic Tac Toe | DFS AI")
+    root.geometry("430x730")
+    root.resizable(False, False)
+    root.configure(bg=BG)
 
 
-# Subtitle
+    # Title
 
-subtitle = tk.Label(
-    root,
-    text="CHALLENGE THE AI",
-    font=("Arial", 10, "bold"),
-    bg=BG,
-    fg=CYAN
-)
+    title = tk.Label(
+        root,
+        text="TIC TAC TOE",
+        font=("Arial", 27, "bold"),
+        bg=BG,
+        fg=WHITE
+    )
 
-subtitle.pack(pady=3)
-
-
-# Algorithm Card
-
-algorithm_frame = tk.Frame(
-    root,
-    bg=CARD,
-    padx=18,
-    pady=10
-)
-
-algorithm_frame.pack(pady=10)
-
-algorithm_label = tk.Label(
-    algorithm_frame,
-    text="AI ALGORITHM  |  DEPTH FIRST SEARCH",
-    font=("Arial", 10, "bold"),
-    bg=CARD,
-    fg=MUTED
-)
-
-algorithm_label.pack()
+    title.pack(pady=(15, 3))
 
 
-# Player Information
+    # Subtitle
 
-players_frame = tk.Frame(
-    root,
-    bg=BG
-)
+    subtitle = tk.Label(
+        root,
+        text="CHALLENGE THE AI",
+        font=("Arial", 10, "bold"),
+        bg=BG,
+        fg=CYAN
+    )
 
-players_frame.pack(pady=7)
-
-player_x = tk.Label(
-    players_frame,
-    text="  X  YOU  ",
-    font=("Arial", 13, "bold"),
-    bg=BG,
-    fg=PINK
-)
-
-player_x.pack(side="left", padx=25)
-
-player_o = tk.Label(
-    players_frame,
-    text="  O  AI  ",
-    font=("Arial", 13, "bold"),
-    bg=BG,
-    fg=CYAN
-)
-
-player_o.pack(side="left", padx=25)
+    subtitle.pack(pady=3)
 
 
-# Game Status
+    # Algorithm Card
 
-status_label = tk.Label(
-    root,
-    text="YOUR TURN",
-    font=("Arial", 14, "bold"),
-    bg=BG,
-    fg=WHITE
-)
+    algorithm_frame = tk.Frame(
+        root,
+        bg=CARD,
+        padx=18,
+        pady=10
+    )
 
-status_label.pack(pady=7)
+    algorithm_frame.pack(pady=10)
 
+    algorithm_label = tk.Label(
+        algorithm_frame,
+        text="AI ALGORITHM  |  DEPTH FIRST SEARCH",
+        font=("Arial", 10, "bold"),
+        bg=CARD,
+        fg=MUTED
+    )
 
-# Game Board
-
-canvas = tk.Canvas(
-    root,
-    width=354,
-    height=354,
-    bg=BG,
-    highlightthickness=0
-)
-
-canvas.pack(pady=5)
-
-canvas.bind("<Button-1>", human_move)
-canvas.bind("<Motion>", on_hover)
-canvas.bind("<Leave>", on_leave)
-
-draw_board()
+    algorithm_label.pack()
 
 
-# New Game Button
+    # Player Information
 
-reset_button = tk.Button(
-    root,
-    text="NEW GAME",
-    font=("Arial", 12, "bold"),
-    bg="#7657E8",
-    fg=WHITE,
-    activebackground="#9277F5",
-    activeforeground=WHITE,
-    relief="flat",
-    bd=0,
-    padx=35,
-    pady=12,
-    cursor="hand2",
-    command=reset_game
-)
+    players_frame = tk.Frame(
+        root,
+        bg=BG
+    )
 
-reset_button.pack(pady=8)
+    players_frame.pack(pady=7)
 
+    player_x = tk.Label(
+        players_frame,
+        text="  X  YOU  ",
+        font=("Arial", 13, "bold"),
+        bg=BG,
+        fg=PINK
+    )
 
-# Footer
+    player_x.pack(side="left", padx=25)
 
-footer = tk.Label(
-    root,
-    text="POWERED BY DFS ALGORITHM",
-    font=("Arial", 8, "bold"),
-    bg=BG,
-    fg=MUTED
-)
+    player_o = tk.Label(
+        players_frame,
+        text="  O  AI  ",
+        font=("Arial", 13, "bold"),
+        bg=BG,
+        fg=CYAN
+    )
 
-footer.pack(pady=3)
+    player_o.pack(side="left", padx=25)
 
 
-# Run Application
+    # Game Status
 
-root.mainloop()
+    status_label = tk.Label(
+        root,
+        text="YOUR TURN",
+        font=("Arial", 14, "bold"),
+        bg=BG,
+        fg=WHITE
+    )
+
+    status_label.pack(pady=7)
+
+
+    # Game Board
+
+    canvas = tk.Canvas(
+        root,
+        width=354,
+        height=354,
+        bg=BG,
+        highlightthickness=0
+    )
+
+    canvas.pack(pady=5)
+
+    canvas.bind("<Button-1>", human_move)
+    canvas.bind("<Motion>", on_hover)
+    canvas.bind("<Leave>", on_leave)
+
+    draw_board()
+
+
+    # New Game Button
+
+    reset_button = tk.Button(
+        root,
+        text="NEW GAME",
+        font=("Arial", 12, "bold"),
+        bg="#7657E8",
+        fg=WHITE,
+        activebackground="#9277F5",
+        activeforeground=WHITE,
+        relief="flat",
+        bd=0,
+        padx=35,
+        pady=12,
+        cursor="hand2",
+        command=reset_game
+    )
+
+    reset_button.pack(pady=8)
+
+
+    # Footer
+
+    footer = tk.Label(
+        root,
+        text="POWERED BY DFS ALGORITHM",
+        font=("Arial", 8, "bold"),
+        bg=BG,
+        fg=MUTED
+    )
+
+    footer.pack(pady=3)
+
+
+    # Run Application
+
+    root.mainloop()

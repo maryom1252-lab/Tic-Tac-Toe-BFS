@@ -1,5 +1,19 @@
 import tkinter as tk
+from tkinter import messagebox
 from collections import deque
+
+HUMAN = "X"
+COMPUTER = "O"
+
+BG = "#101426"
+CARD = "#1B223A"
+EMPTY = "#252E4B"
+HOVER = "#343F65"
+PINK = "#FF5C93"
+CYAN = "#42D9E8"
+WHITE = "#F4F5FF"
+MUTED = "#929BB8"
+
 
 # Check if someone wins
 def check_winner(board):
@@ -19,7 +33,7 @@ def check_winner(board):
 # BFS to find a winning move for O
 def bfs_move(board):
     queue = deque([(board.copy(), None)])
-    
+
     while queue:
         current, first_move = queue.popleft()
 
@@ -46,80 +60,228 @@ class TicTacToe:
 
     def __init__(self, root):
         self.root = root
-        self.root.title("Tic Tac Toe")
+        self.root.title("Tic Tac Toe | BFS AI")
+        self.root.resizable(False, False)
+        self.root.configure(bg=BG)
 
         self.board = [""] * 9
-        self.buttons = []
+        self.game_over = False
+        self.thinking = False
+        self.hovered = None
+        self.after_id = None
+
+        container = tk.Frame(root, bg=BG, padx=26, pady=16)
+        container.pack()
+
+        tk.Label(
+            container,
+            text="TIC TAC TOE",
+            font=("Arial", 27, "bold"),
+            bg=BG,
+            fg=WHITE,
+        ).pack(pady=(4, 2))
+
+        tk.Label(
+            container,
+            text="CHALLENGE THE AI",
+            font=("Arial", 10, "bold"),
+            bg=BG,
+            fg=CYAN,
+        ).pack(pady=3)
+
+        algorithm_frame = tk.Frame(container, bg=CARD, padx=18, pady=10)
+        algorithm_frame.pack(pady=10)
+
+        tk.Label(
+            algorithm_frame,
+            text="AI ALGORITHM  |  BREADTH FIRST SEARCH",
+            font=("Arial", 10, "bold"),
+            bg=CARD,
+            fg=MUTED,
+        ).pack()
+
+        players_frame = tk.Frame(container, bg=BG)
+        players_frame.pack(pady=6)
+
+        tk.Label(
+            players_frame,
+            text="  X  YOU  ",
+            font=("Arial", 13, "bold"),
+            bg=BG,
+            fg=PINK,
+        ).pack(side="left", padx=25)
+
+        tk.Label(
+            players_frame,
+            text="  O  AI  ",
+            font=("Arial", 13, "bold"),
+            bg=BG,
+            fg=CYAN,
+        ).pack(side="left", padx=25)
+
+        self.status_label = tk.Label(
+            container,
+            text="YOUR TURN",
+            font=("Arial", 14, "bold"),
+            bg=BG,
+            fg=WHITE,
+        )
+        self.status_label.pack(pady=7)
+
+        self.canvas = tk.Canvas(
+            container,
+            width=354,
+            height=354,
+            bg=BG,
+            highlightthickness=0,
+        )
+        self.canvas.pack(pady=5)
+
+        self.canvas.bind("<Button-1>", self.player_move)
+        self.canvas.bind("<Motion>", self.on_hover)
+        self.canvas.bind("<Leave>", self.on_leave)
+
+        self.draw_board()
+
+        tk.Button(
+            container,
+            text="NEW GAME",
+            font=("Arial", 12, "bold"),
+            bg="#7657E8",
+            fg=WHITE,
+            activebackground="#9277F5",
+            activeforeground=WHITE,
+            relief="flat",
+            bd=0,
+            padx=35,
+            pady=12,
+            cursor="hand2",
+            command=self.restart,
+        ).pack(pady=10)
+
+        tk.Label(
+            container,
+            text="POWERED BY BFS ALGORITHM",
+            font=("Arial", 8, "bold"),
+            bg=BG,
+            fg=MUTED,
+        ).pack(pady=3)
+
+    def draw_board(self):
+        self.canvas.delete("all")
 
         for i in range(9):
-            button = tk.Button(
-                root,
-                text="",
-                font=("Arial", 25),
-                width=5,
-                height=2,
-                command=lambda i=i: self.player_move(i)
-            )
+            row = i // 3
+            col = i % 3
 
-            button.grid(row=i // 3, column=i % 3)
-            self.buttons.append(button)
+            x1 = col * 116 + 5
+            y1 = row * 116 + 5
+            x2 = x1 + 104
+            y2 = y1 + 104
 
-        self.status = tk.Label(root, text="Your turn: X", font=("Arial", 14))
-        self.status.grid(row=3, column=0, columnspan=3)
+            color = EMPTY
+            if self.board[i] == "" and not self.game_over and not self.thinking:
+                color = HOVER if self.hovered == i else EMPTY
 
-        self.restart_button = tk.Button(
-            root,
-            text="Restart",
-            command=self.restart
-        )
-        self.restart_button.grid(row=4, column=0, columnspan=3)
+            self.canvas.create_rectangle(x1, y1, x2, y2, fill=color, outline="")
 
-    def player_move(self, i):
+            if self.board[i] == HUMAN:
+                self.canvas.create_line(
+                    x1 + 29, y1 + 29, x2 - 29, y2 - 29,
+                    fill=PINK, width=9, capstyle=tk.ROUND,
+                )
+                self.canvas.create_line(
+                    x2 - 29, y1 + 29, x1 + 29, y2 - 29,
+                    fill=PINK, width=9, capstyle=tk.ROUND,
+                )
+            elif self.board[i] == COMPUTER:
+                self.canvas.create_oval(
+                    x1 + 27, y1 + 27, x2 - 27, y2 - 27,
+                    outline=CYAN, width=9,
+                )
+
+    def on_hover(self, event):
+        col = int(event.x // 116)
+        row = int(event.y // 116)
+        if 0 <= row < 3 and 0 <= col < 3:
+            self.hovered = row * 3 + col
+        else:
+            self.hovered = None
+        self.draw_board()
+
+    def on_leave(self, event):
+        self.hovered = None
+        self.draw_board()
+
+    def player_move(self, event):
+        if self.game_over or self.thinking:
+            return
+
+        col = int(event.x // 116)
+        row = int(event.y // 116)
+        if not (0 <= row < 3 and 0 <= col < 3):
+            return
+
+        i = row * 3 + col
         if self.board[i] != "":
             return
 
-        self.board[i] = "X"
-        self.buttons[i].config(text="X", state="disabled")
+        self.board[i] = HUMAN
+        self.draw_board()
+        self.check_game()
 
-        if check_winner(self.board) == "X":
-            self.status.config(text="You Win!")
-            self.disable_board()
-            return
-
-        if "" not in self.board:
-            self.status.config(text="Draw!")
-            return
-
-        self.status.config(text="Computer thinking...")
-        self.root.after(300, self.computer_move)
+        if not self.game_over:
+            self.thinking = True
+            self.status_label.config(text="COMPUTER IS THINKING...", fg=CYAN)
+            self.after_id = self.root.after(300, self.computer_move)
 
     def computer_move(self):
+        self.after_id = None
+        if self.game_over:
+            self.thinking = False
+            return
+
         move = bfs_move(self.board)
+        self.thinking = False
 
         if move is not None:
-            self.board[move] = "O"
-            self.buttons[move].config(text="O", state="disabled")
+            self.board[move] = COMPUTER
+            self.draw_board()
 
-        if check_winner(self.board) == "O":
-            self.status.config(text="Computer Wins!")
+        self.check_game()
+
+    def check_game(self):
+        winner = check_winner(self.board)
+
+        if winner == HUMAN:
+            self.game_over = True
+            self.status_label.config(text="YOU WIN!", fg=PINK)
+            messagebox.showinfo("Game Over", "Congratulations! You Win!")
+        elif winner == COMPUTER:
+            self.game_over = True
+            self.status_label.config(text="COMPUTER WINS!", fg=CYAN)
+            messagebox.showinfo("Game Over", "Computer Wins!")
         elif "" not in self.board:
-            self.status.config(text="Draw!")
+            self.game_over = True
+            self.status_label.config(text="IT'S A DRAW!", fg=WHITE)
+            messagebox.showinfo("Game Over", "It's a Draw!")
         else:
-            self.status.config(text="Your turn: X")
-
-    def disable_board(self):
-        for button in self.buttons:
-            button.config(state="disabled")
+            self.status_label.config(text="YOUR TURN", fg=WHITE)
 
     def restart(self):
+        if self.after_id is not None:
+            self.root.after_cancel(self.after_id)
+            self.after_id = None
+
         self.board = [""] * 9
+        self.game_over = False
+        self.thinking = False
+        self.hovered = None
+        self.draw_board()
+        self.status_label.config(text="YOUR TURN", fg=WHITE)
 
-        for button in self.buttons:
-            button.config(text="", state="normal")
 
-        self.status.config(text="Your turn: X")
-
-
-root = tk.Tk()
-game = TicTacToe(root)
-root.mainloop()
+if __name__ == "__main__":
+    root = tk.Tk()
+    game = TicTacToe(root)
+    root.mainloop()
