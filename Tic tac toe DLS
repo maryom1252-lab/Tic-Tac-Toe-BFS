@@ -1,0 +1,351 @@
+import tkinter as tk
+import random
+
+# Miraculous X-O | The Ultimate Challenge
+# Built with Python's standard library only (Tkinter).
+
+WIDTH, HEIGHT = 1100, 780
+BG_TOP = "#100b2b"
+BG_BOTTOM = "#241044"
+PINK = "#ff3f91"
+CYAN = "#42d9ff"
+WHITE = "#fff7ff"
+MUTED = "#c7b7df"
+
+CHARACTERS = [
+    {"name": "Queen Bee", "depth": 2, "level": "EASY", "color": "#f7c843", "symbol": "B", "mood": ["Feeling confident!", "Buzzing with energy!", "Let's make this quick!"]},
+    {"name": "Carapace", "depth": 3, "level": "EASY", "color": "#39c77a", "symbol": "C", "mood": ["I've got this covered!", "A solid move!", "Defense is my strength!"]},
+    {"name": "Rena Rouge", "depth": 4, "level": "MEDIUM", "color": "#ff8a42", "symbol": "R", "mood": ["A clever trick!", "Can you see my plan?", "Fox-like focus!"]},
+    {"name": "Hawk Moth", "depth": 5, "level": "MEDIUM+", "color": "#a77aff", "symbol": "H", "mood": ["Your move interests me...", "The game is changing!", "I have a plan."]},
+    {"name": "Ryuko", "depth": 6, "level": "HARD", "color": "#ff557b", "symbol": "龍", "mood": ["A precise move!", "Stay focused!", "The storm is coming!"]},
+    {"name": "Viperion", "depth": 7, "level": "VERY HARD", "color": "#39d5c6", "symbol": "V", "mood": ["Let's try that timeline again.", "I saw that coming!", "Time for another attempt."]},
+    {"name": "Cat Noir", "depth": 8, "level": "EXPERT", "color": "#d9d7e8", "symbol": "★", "mood": ["Purr-fect move!", "Not bad, Bugaboo!", "Claws out!"]},
+    {"name": "Ladybug", "depth": 9, "level": "FINAL BOSS", "color": "#ff4265", "symbol": "●", "mood": ["Lucky charm! Let's do this!", "You have to think ahead!", "Ready for the ultimate challenge?"]},
+]
+
+WIN_LINES = [(0,1,2), (3,4,5), (6,7,8), (0,3,6), (1,4,7), (2,5,8), (0,4,8), (2,4,6)]
+
+
+def winner(board):
+    for a, b, c in WIN_LINES:
+        if board[a] and board[a] == board[b] == board[c]:
+            return board[a]
+    if all(board):
+        return "DRAW"
+    return None
+
+
+def score_position(board):
+    """Small heuristic for depth-limited search; terminal states are handled separately."""
+    score = 0
+    for line in WIN_LINES:
+        values = [board[i] for i in line]
+        xs, os = values.count("X"), values.count("O")
+        if xs and os:
+            continue
+        if os == 2 and xs == 0: score += 12
+        elif os == 1 and xs == 0: score += 3
+        elif xs == 2 and os == 0: score -= 12
+        elif xs == 1 and os == 0: score -= 3
+    return score
+
+
+def minimax(board, depth, maximizing, alpha, beta):
+    result = winner(board)
+    if result == "O":
+        return 100 + depth
+    if result == "X":
+        return -100 - depth
+    if result == "DRAW":
+        return 0
+    if depth == 0:
+        return score_position(board)
+
+    if maximizing:
+        best = -10_000
+        for i in range(9):
+            if board[i] is None:
+                board[i] = "O"
+                best = max(best, minimax(board, depth - 1, False, alpha, beta))
+                board[i] = None
+                alpha = max(alpha, best)
+                if beta <= alpha:
+                    break
+        return best
+    else:
+        best = 10_000
+        for i in range(9):
+            if board[i] is None:
+                board[i] = "X"
+                best = min(best, minimax(board, depth - 1, True, alpha, beta))
+                board[i] = None
+                beta = min(beta, best)
+                if beta <= alpha:
+                    break
+        return best
+
+
+def choose_ai_move(board, depth):
+    legal_moves = [i for i, value in enumerate(board) if value is None]
+    if not legal_moves:
+        return None
+
+    # Easy opponents deliberately make imperfect choices.
+    # Queen Bee (depth 2) plays a random legal move most of the time,
+    # so beginners get a fair chance to win.
+    mistake_chance = {
+        2: 0.72,
+        3: 0.48,
+        4: 0.30,
+        5: 0.20,
+        6: 0.12,
+        7: 0.07,
+        8: 0.03,
+        9: 0.00,
+    }.get(depth, 0.20)
+
+    if random.random() < mistake_chance:
+        return random.choice(legal_moves)
+
+    best_score = -10_000
+    best_moves = []
+    for i in legal_moves:
+        board[i] = "O"
+        score = minimax(board, max(0, depth - 1), False, -10_000, 10_000)
+        board[i] = None
+        if score > best_score:
+            best_score, best_moves = score, [i]
+        elif score == best_score:
+            best_moves.append(i)
+    return random.choice(best_moves) if best_moves else None
+
+
+class MiraculousXO:
+    def __init__(self, root):
+        self.root = root
+        root.title("Miraculous X-O | The Ultimate Challenge")
+        root.geometry(f"{WIDTH}x{HEIGHT}")
+        root.resizable(False, False)
+        root.configure(bg=BG_TOP)
+
+        self.canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, highlightthickness=0, bg=BG_TOP)
+        self.canvas.pack()
+        self.canvas.bind("<Button-1>", self.handle_click)
+        self.screen = "select"
+        self.selected = None
+        self.board = [None] * 9
+        self.turn = "X"
+        self.game_over = False
+        self.message = "Choose your opponent to begin!"
+        self.message_color = CYAN
+        self.hitboxes = []
+        self.draw_selection()
+
+    def rounded(self, x1, y1, x2, y2, radius=18, fill="#21133e", outline="", width=1, tags=()):
+        points = [
+            x1+radius,y1, x2-radius,y1, x2,y1, x2,y1+radius,
+            x2,y2-radius, x2,y2, x2-radius,y2, x1+radius,y2,
+            x1,y2, x1,y2-radius, x1,y1+radius, x1,y1
+        ]
+        return self.canvas.create_polygon(points, smooth=True, splinesteps=18,
+                                           fill=fill, outline=outline, width=width, tags=tags)
+
+    def background(self, subtitle):
+        self.canvas.delete("all")
+        self.hitboxes = []
+        # Smooth-looking night gradient made from narrow color bands.
+        for y in range(0, HEIGHT, 8):
+            t = y / HEIGHT
+            r = int(16 + 19*t)
+            g = int(10 + 5*t)
+            b = int(42 + 31*t)
+            color = f"#{r:02x}{g:02x}{b:02x}"
+            self.canvas.create_rectangle(0, y, WIDTH, y+8, fill=color, outline="")
+        # Decorative stars and Paris skyline silhouettes.
+        random.seed(12)
+        for _ in range(75):
+            x, y = random.randint(10, WIDTH-10), random.randint(10, HEIGHT-10)
+            self.canvas.create_oval(x, y, x+2, y+2, fill="#8d82c6", outline="")
+        self.canvas.create_oval(890, 42, 980, 132, fill="#fff0c9", outline="")
+        self.canvas.create_oval(915, 27, 990, 112, fill="#21133e", outline="")
+        self.canvas.create_text(550, 42, text="MIRACULOUS", fill=WHITE,
+                                font=("Arial", 27, "bold"))
+        self.canvas.create_text(550, 76, text="X  O   •   THE ULTIMATE CHALLENGE",
+                                fill=PINK, font=("Arial", 12, "bold"))
+        self.canvas.create_text(550, 108, text=subtitle, fill=MUTED,
+                                font=("Arial", 12))
+
+        # Skyline at the bottom for a Paris-at-night atmosphere.
+        for x, w, h in [(0,95,90),(90,80,125),(170,110,78),(280,85,110),
+                        (365,110,72),(475,95,105),(570,120,80),(690,90,125),
+                        (780,105,75),(885,95,110),(980,120,85)]:
+            self.canvas.create_rectangle(x, HEIGHT-h, x+w, HEIGHT, fill="#160d30", outline="")
+            for wx in range(x+12, x+w-8, 22):
+                for wy in range(HEIGHT-h+15, HEIGHT-12, 24):
+                    self.canvas.create_rectangle(wx, wy, wx+5, wy+8, fill="#4a316b", outline="")
+
+    def avatar(self, cx, cy, color, symbol, size=30):
+        self.canvas.create_oval(cx-size, cy-size, cx+size, cy+size,
+                                fill=color, outline="#fff1ff", width=2)
+        self.canvas.create_oval(cx-size+6, cy-size+6, cx+size-6, cy+size-6,
+                                outline="#ffffff", width=1)
+        self.canvas.create_text(cx, cy, text=symbol, fill="#21102f",
+                                font=("Arial", max(13, int(size*.75)), "bold"))
+
+    def add_hitbox(self, box, action):
+        self.hitboxes.append((box, action))
+
+    def handle_click(self, event):
+        # Dispatch mouse clicks to the active UI hitbox.
+        for (x1, y1, x2, y2), action in reversed(self.hitboxes):
+            if x1 <= event.x <= x2 and y1 <= event.y <= y2:
+                action()
+                return
+
+    def draw_selection(self):
+        self.screen = "select"
+        self.background("CHOOSE YOUR OPPONENT")
+        self.rounded(270, 137, 830, 181, 20, fill="#38102f", outline=PINK, width=2)
+        self.canvas.create_text(550, 159, text="SELECT YOUR CHALLENGE",
+                                fill=WHITE, font=("Arial", 17, "bold"))
+        self.canvas.create_text(550, 205, text="Every hero has a different AI search depth",
+                                fill=MUTED, font=("Arial", 11))
+
+        card_w, card_h = 205, 185
+        start_x, start_y = 116, 230
+        gap_x, gap_y = 16, 18
+        for idx, ch in enumerate(CHARACTERS):
+            col, row = idx % 4, idx // 4
+            x = start_x + col*(card_w+gap_x)
+            y = start_y + row*(card_h+gap_y)
+            self.rounded(x, y, x+card_w, y+card_h, 20,
+                         fill="#21163b", outline=ch["color"], width=3)
+            self.rounded(x+8, y+8, x+card_w-8, y+card_h-8, 15,
+                         fill="#2a1a49", outline="#5c477d", width=1)
+            self.avatar(x+card_w/2, y+52, ch["color"], ch["symbol"], 30)
+            self.canvas.create_text(x+card_w/2, y+98, text=ch["name"],
+                                    fill=WHITE, font=("Arial", 16, "bold"))
+            self.canvas.create_text(x+card_w/2, y+125, text=f"DEPTH  {ch['depth']}",
+                                    fill=ch["color"], font=("Arial", 13, "bold"))
+            self.canvas.create_text(x+card_w/2, y+153, text=ch["level"],
+                                    fill=MUTED, font=("Arial", 10, "bold"))
+            self.add_hitbox((x, y, x+card_w, y+card_h), lambda i=idx: self.start_game(i))
+
+        self.canvas.create_text(550, 665, text="PLAYER  X     VS     AI  O     •     THINK SMART. PLAY BRAVE.",
+                                fill="#e9dff8", font=("Arial", 11, "bold"))
+
+    def start_game(self, idx):
+        self.selected = CHARACTERS[idx]
+        self.board = [None] * 9
+        self.turn = "X"
+        self.game_over = False
+        self.message = random.choice(self.selected["mood"])
+        self.message_color = self.selected["color"]
+        self.draw_game()
+
+    def draw_game(self):
+        self.screen = "game"
+        ch = self.selected
+        self.background("THE PARIS ARENA")
+        self.rounded(35, 145, 325, 690, 24, fill="#21163b", outline=ch["color"], width=2)
+        self.avatar(180, 245, ch["color"], ch["symbol"], 58)
+        self.canvas.create_text(180, 335, text=ch["name"], fill=WHITE,
+                                font=("Arial", 22, "bold"))
+        self.canvas.create_text(180, 372, text=f"AI DEPTH  •  {ch['depth']}",
+                                fill=ch["color"], font=("Arial", 13, "bold"))
+        self.rounded(62, 412, 298, 485, 16, fill="#321b4c", outline="#654b87")
+        self.canvas.create_text(180, 435, text="OPPONENT STATUS", fill=MUTED,
+                                font=("Arial", 10, "bold"))
+        self.canvas.create_text(180, 462, text="READY TO PLAY", fill=CYAN,
+                                font=("Arial", 13, "bold"))
+        self.canvas.create_text(180, 545, text="YOU  X", fill=PINK, font=("Arial", 16, "bold"))
+        self.canvas.create_text(180, 580, text="AI   O", fill=CYAN, font=("Arial", 16, "bold"))
+
+        self.rounded(375, 145, 1065, 690, 24, fill="#1c1236", outline="#6e4a91", width=2)
+        self.canvas.create_text(720, 184, text="TIC  •  TAC  •  TOE", fill=WHITE,
+                                font=("Arial", 20, "bold"))
+        self.canvas.create_text(720, 212, text="Make a line of three to win",
+                                fill=MUTED, font=("Arial", 11))
+        bx, by, cell = 540, 245, 120
+        for i in range(9):
+            r, c = divmod(i, 3)
+            x, y = bx+c*cell, by+r*cell
+            fill = "#2a1b49" if (r+c)%2 == 0 else "#24163f"
+            self.rounded(x+5, y+5, x+cell-5, y+cell-5, 15,
+                         fill=fill, outline="#74518f", width=2)
+            mark = self.board[i]
+            if mark == "X":
+                self.canvas.create_text(x+cell/2, y+cell/2, text="X",
+                                        fill=PINK, font=("Arial", 62, "bold"))
+            elif mark == "O":
+                self.canvas.create_text(x+cell/2, y+cell/2, text="O",
+                                        fill=CYAN, font=("Arial", 62, "bold"))
+            elif not self.game_over and self.turn == "X":
+                self.add_hitbox((x+5, y+5, x+cell-5, y+cell-5), lambda i=i: self.player_move(i))
+
+        self.rounded(500, 620, 940, 668, 14, fill="#38102f", outline=PINK, width=1)
+        self.canvas.create_text(720, 644, text=self.message, fill=self.message_color,
+                                font=("Arial", 12, "bold"))
+        self.button(55, 710, 205, 755, "←  OPPONENTS", self.draw_selection, PINK)
+        self.button(230, 710, 385, 755, "↻  RESTART", self.restart, CYAN)
+        self.button(850, 710, 1045, 755, "NEW GAME", self.restart, ch["color"])
+
+    def button(self, x1, y1, x2, y2, label, action, color):
+        self.rounded(x1, y1, x2, y2, 14, fill="#2b1748", outline=color, width=2)
+        self.canvas.create_text((x1+x2)/2, (y1+y2)/2, text=label,
+                                fill=WHITE, font=("Arial", 11, "bold"))
+        self.add_hitbox((x1, y1, x2, y2), action)
+
+    def restart(self):
+        self.board = [None] * 9
+        self.turn = "X"
+        self.game_over = False
+        self.message = "Fresh board! Your move."
+        self.message_color = CYAN
+        self.draw_game()
+
+    def player_move(self, idx):
+        if self.game_over or self.turn != "X" or self.board[idx] is not None:
+            return
+        self.board[idx] = "X"
+        result = winner(self.board)
+        if result:
+            self.finish(result)
+            return
+        self.turn = "O"
+        self.message = random.choice(["Interesting move!", "Let me think...", "My turn!"])
+        self.message_color = self.selected["color"]
+        self.draw_game()
+        self.root.after(450, self.ai_move)
+
+    def ai_move(self):
+        if self.game_over:
+            return
+        move = choose_ai_move(self.board, self.selected["depth"])
+        if move is not None:
+            self.board[move] = "O"
+        result = winner(self.board)
+        if result:
+            self.finish(result)
+            return
+        self.turn = "X"
+        self.message = random.choice(self.selected["mood"])
+        self.message_color = self.selected["color"]
+        self.draw_game()
+
+    def finish(self, result):
+        self.game_over = True
+        self.turn = None
+        if result == "X":
+            self.message, self.message_color = "YOU WIN! Incredible move!", "#ffd45c"
+        elif result == "O":
+            self.message, self.message_color = f"{self.selected['name']} wins this round!", PINK
+        else:
+            self.message, self.message_color = "IT'S A DRAW! Great strategy!", CYAN
+        self.draw_game()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = MiraculousXO(root)
+    root.mainloop()
