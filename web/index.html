@@ -3,182 +3,259 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OX Lab — AI Search Benchmark</title>
+  <title>Tic-Tac-Toe Lab — OX Lab</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Jost:wght@500;600;700;800&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- RESTORED_FX_START -->
+  <div class="ambient-orbs" aria-hidden="true">
+    <span class="ambient-orb orb-1"></span>
+    <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
+  </div>
+  <!-- RESTORED_FX_END -->
+  
+  <div class="page-wrap">
+    <!-- Single Clean Top Bar -->
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <span class="mark-x">X</span><span class="mark-o">O</span>
-        </span>
-        <div class="brand-text">
-          <h1>Tic-Tac-Toe Lab</h1>
-          <p>Classical AI Search Algorithms</p>
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">OX</span>
+          <div class="brand-text">
+            <strong>Tic-Tac-Toe Lab</strong>
+            <span id="topbarModeSub">Search Algorithms</span>
+          </div>
         </div>
-      </div>
 
-      <div class="topbar-actions">
-        <button id="compareBtn" class="icon-pill" type="button">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg>
-          <span>Compare</span>
-        </button>
+        <div class="topbar-actions">
+          <button id="inspectBtn" class="capsule-btn" type="button" title="Toggle coordinates & last move">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span class="hide-xs">Inspect</span>
+          </button>
 
-        <button id="soundBtn" class="icon-btn" type="button" title="Toggle sound" aria-label="Toggle sound">
-          <svg id="soundOnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-          </svg>
-          <svg id="soundOffIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-        </button>
+          <button id="compareBtn" class="capsule-btn" type="button" title="View benchmark & session averages">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span class="hide-xs">Compare</span>
+          </button>
 
-        <button id="themeBtn" class="icon-btn" type="button" title="Switch light / dark" aria-label="Switch theme">
-          <svg id="moonIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
-          <svg id="sunIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="5"></circle>
-            <line x1="12" y1="1" x2="12" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="23"></line>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-            <line x1="1" y1="12" x2="3" y2="12"></line>
-            <line x1="21" y1="12" x2="23" y2="12"></line>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-          </svg>
-        </button>
+          <button id="soundBtn" class="icon-btn" type="button" title="Toggle sound" aria-label="Toggle sound">
+            <svg id="soundOnIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="soundOffIcon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <button id="themeBtn" class="icon-btn" type="button" title="Switch light / dark" aria-label="Switch theme">
+            <svg id="moonIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg id="sunIcon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          </button>
+
+          <button id="benchmarkBtn" class="cta-gold-btn" type="button" title="Run all active algorithms on current board">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <span>Benchmark</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <main class="workbench">
-      <section class="stage-card">
-        <div class="algo-selector-wrap">
-          <div class="row-between">
-            <span class="kicker">SEARCH METHOD</span>
-            <span class="owner-tag" id="ownerTag"></span>
-          </div>
-          <div id="algoTabs" class="algo-tabs" role="tablist"></div>
-        </div>
-
-        <div id="dlsControl" class="dls-control hidden">
-          <span class="dls-label">Depth Limit (l)</span>
-          <div id="dlsLevels" class="dls-levels"></div>
-        </div>
-
-        <div class="status-strip">
-          <div class="status-pill" id="statusPill">
-            <span class="status-dot"></span>
-            <span id="statusText">Your turn — play X</span>
-          </div>
-          <span class="key-hint">Keys 1–9</span>
-        </div>
-
-        <div class="board-stage" id="boardStage">
-          <div class="board-grid" id="boardGrid" role="grid" aria-busy="false"></div>
-          <svg class="win-overlay" id="winOverlay" aria-hidden="true"></svg>
-        </div>
-
-        <div class="stage-footer">
-          <button id="newRoundBtn" class="btn-primary" type="button">
-            <span>New Round</span>
-            <kbd>R</kbd>
-          </button>
-          <button id="resetScoresBtn" class="btn-ghost" type="button">Reset Score</button>
-        </div>
-      </section>
-
-      <aside class="telemetry-col">
-        <div class="panel">
-          <div class="panel-head">
-            <span class="kicker">SESSION SCORE</span>
-            <span class="mono-tag" id="roundCounter">ROUND 01</span>
-          </div>
-          <div class="score-grid">
-            <div class="score-box score-x">
-              <span class="score-label">YOU (X)</span>
-              <strong id="scoreHuman" class="score-val">0</strong>
+    <!-- Centered 2-Column Workspace -->
+    <main class="workspace-scroll">
+      <div class="workbench">
+        <!-- Left: Game Stage -->
+        <section id="stageShell" class="stage-card chooseu-grid-bg">
+          <div class="mode-bar">
+            <div class="segmented" role="group" aria-label="Game Mode">
+              <button id="modeHumanBtn" class="seg-btn is-active" type="button">Human vs AI</button>
+              <button id="modePvpBtn" class="seg-btn" type="button">2 Players</button>
+              <button id="modeAiBtn" class="seg-btn" type="button">AI vs AI</button>
             </div>
-            <div class="score-box">
-              <span class="score-label">DRAWS</span>
-              <strong id="scoreDraw" class="score-val">0</strong>
-            </div>
-            <div class="score-box score-o">
-              <span class="score-label">AI (O)</span>
-              <strong id="scoreAi" class="score-val">0</strong>
-            </div>
-          </div>
-        </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span class="kicker">LAST MOVE TELEMETRY</span>
-            <span class="mono-tag" id="activeAlgoTag">IDS</span>
-          </div>
-          <div class="metrics-row">
-            <div class="metric-item">
-              <span class="metric-label">Response</span>
-              <strong id="metricTime" class="metric-val">—</strong>
-            </div>
-            <div class="metric-item">
-              <span class="metric-label">Nodes</span>
-              <strong id="metricNodes" class="metric-val">—</strong>
-            </div>
-            <div class="metric-item">
-              <span class="metric-label">Depth</span>
-              <strong id="metricDepth" class="metric-val">—</strong>
+            <div id="starterWrap" class="segmented" role="group" aria-label="Who starts">
+              <button id="startHumanBtn" class="seg-btn is-active" type="button">You First</button>
+              <button id="startAiBtn" class="seg-btn" type="button">AI First</button>
             </div>
           </div>
 
-          <div class="algo-spec">
-            <div class="spec-head">
-              <strong id="specTitle">—</strong>
-              <span id="specType" class="spec-badge">—</span>
+          <div id="humanAlgoWrap" class="algo-selector-wrap">
+            <div class="row-between">
+              <span class="field-label">Algorithm</span>
+              <span class="owner-text" id="ownerTag"></span>
             </div>
-            <p id="specNote" class="spec-note"></p>
-            <div class="spec-pills">
-              <span>Structure: <b id="specStructure">—</b></span>
-              <span>Time: <b id="specTime">—</b></span>
-              <span>Space: <b id="specSpace">—</b></span>
-            </div>
+            <div id="algoTabs" class="algo-tabs" role="tablist"></div>
           </div>
-        </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <span class="kicker">MOVE TRACE</span>
-            <button id="clearLogBtn" class="link-btn" type="button">Clear</button>
+          <div id="aiMatchupWrap" class="matchup-wrap hidden">
+            <div class="matchup-box">
+              <label for="aiSelectX" class="field-label x-text">Player X</label>
+              <select id="aiSelectX" class="select-input"></select>
+            </div>
+            <span class="vs-badge">vs</span>
+            <div class="matchup-box">
+              <label for="aiSelectO" class="field-label o-text">Player O</label>
+              <select id="aiSelectO" class="select-input"></select>
+            </div>
           </div>
-          <ul id="moveLog" class="move-log">
-            <li class="log-empty">Play a move to record live search metrics.</li>
-          </ul>
-        </div>
-      </aside>
+
+          <div id="dlsControl" class="dls-control hidden">
+            <span class="dls-label">Depth Limit (l)</span>
+            <div id="dlsLevels" class="dls-levels"></div>
+          </div>
+
+          <div class="status-strip">
+            <div class="status-pill" id="statusPill">
+              <span class="status-dot"></span>
+              <span id="statusText">Your turn — play X</span>
+            </div>
+            <span class="key-hint" id="shortcutHint">1–9 · Z Undo · R Reset</span>
+          </div>
+
+          <div id="inspectBanner" class="inspect-banner hidden">
+            <span id="inspectText">Coordinates and last move highlighted.</span>
+          </div>
+
+          <div class="board-stage" id="boardStage">
+            <div class="board-grid" id="boardGrid" role="grid" aria-busy="false"></div>
+            <svg class="win-overlay" id="winOverlay" aria-hidden="true"></svg>
+          </div>
+
+          <div id="humanFooter" class="stage-footer">
+            <button id="newRoundBtn" class="btn-navy" type="button">
+              <span>New Round</span>
+              <kbd>R</kbd>
+            </button>
+            <button id="undoBtn" class="btn-outline" type="button" disabled title="Undo last turn (Z)">
+              <span>Undo</span>
+              <kbd>Z</kbd>
+            </button>
+            <button id="resetScoresBtn" class="btn-outline" type="button">Reset</button>
+          </div>
+
+          <div id="aiFooter" class="stage-footer hidden">
+            <button id="aiPlayBtn" class="btn-navy" type="button">Start Match</button>
+            <button id="aiStepBtn" class="btn-outline" type="button">Step</button>
+            <button id="aiResetBtn" class="btn-outline" type="button">Reset</button>
+          </div>
+        </section>
+
+        <!-- Right: Single Flat Editorial Sheet (no nested cards, no dark AI block) -->
+        <aside class="info-sheet">
+          <!-- 1. Score -->
+          <div class="sheet-section">
+            <div class="sheet-head">
+              <span class="sheet-title">Score</span>
+              <span class="sheet-meta" id="roundCounter">ROUND 01</span>
+            </div>
+            <div class="score-strip">
+              <div class="score-col">
+                <span id="scoreXLabel" class="score-label x-text">YOU (X)</span>
+                <strong id="scoreHuman" class="score-val">0</strong>
+              </div>
+              <div class="score-col">
+                <span class="score-label">DRAWS</span>
+                <strong id="scoreDraw" class="score-val">0</strong>
+              </div>
+              <div class="score-col">
+                <span id="scoreOLabel" class="score-label o-text">AI (O)</span>
+                <strong id="scoreAi" class="score-val">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Last Move & Algorithm Info (auto-hides in 2 Players mode) -->
+          <div id="telemetryCardShell" class="sheet-section">
+            <div class="sheet-head">
+              <span class="sheet-title">Last Move</span>
+              <span class="algo-chip" id="activeAlgoTag">IDS</span>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-cell">
+                <span class="stat-k">Time</span>
+                <strong id="metricTime" class="stat-v">—</strong>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-k">Nodes</span>
+                <strong id="metricNodes" class="stat-v">—</strong>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-k">Peak RAM</span>
+                <strong id="metricMem" class="stat-v">—</strong>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-k">Depth</span>
+                <strong id="metricDepth" class="stat-v">—</strong>
+              </div>
+            </div>
+
+            <div class="algo-brief">
+              <div class="brief-head">
+                <strong id="specTitle">—</strong>
+                <span id="specType" class="brief-type">—</span>
+              </div>
+              <p id="specNote" class="brief-note"></p>
+              <dl class="brief-specs">
+                <div><dt>Structure</dt><dd id="specStructure">—</dd></div>
+                <div><dt>Time</dt><dd id="specTime">—</dd></div>
+                <div><dt>Space</dt><dd id="specSpace">—</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <!-- 3. Move Trace -->
+          <div class="sheet-section sheet-log">
+            <div class="sheet-head">
+              <span class="sheet-title">Moves</span>
+              <button id="clearLogBtn" class="link-btn" type="button">Clear</button>
+            </div>
+            <ul id="moveLog" class="move-log">
+              <li class="log-empty">No moves yet.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
     </main>
   </div>
 
+  <!-- Comparison & Live Board Benchmark Modal -->
   <div id="compareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <span class="kicker">LIVE BENCHMARK</span>
+          <span class="sheet-meta">BENCHMARK</span>
           <h2>Algorithm Comparison</h2>
         </div>
         <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Close">
@@ -189,28 +266,53 @@
         </button>
       </div>
 
-      <div id="chartSection" class="chart-section"></div>
+      <div class="modal-tabs-bar">
+        <div class="segmented">
+          <button id="tabBenchmarkBtn" class="seg-btn is-active" type="button">Same-Board Benchmark</button>
+          <button id="tabSessionBtn" class="seg-btn" type="button">Session Averages</button>
+        </div>
+        <button id="rerunBenchmarkBtn" class="btn-outline btn-sm" type="button">Run on Current Board</button>
+      </div>
 
-      <div class="table-wrap">
-        <table class="compare-table">
-          <thead>
-            <tr>
-              <th>Algorithm</th>
-              <th>Owner</th>
-              <th>Moves</th>
-              <th>Avg Time</th>
-              <th>Avg Nodes</th>
-              <th>Space</th>
-            </tr>
-          </thead>
-          <tbody id="compareTableBody"></tbody>
-        </table>
+      <div class="modal-body">
+        <p id="modalSubnote" class="modal-subnote"></p>
+
+        <div id="modalEmpty" class="modal-empty hidden">
+          <div class="modal-empty-title" id="modalEmptyTitle">No search data yet</div>
+          <p id="modalEmptyDesc">Play a move against the AI or run a Same-Board Benchmark to compare BFS, DFS, and IDS right now.</p>
+          <button id="emptyRunBenchmarkBtn" class="cta-gold-btn" type="button">Run Live Benchmark Now</button>
+        </div>
+
+        <div id="chartSection" class="chart-section"></div>
+
+        <div id="compareTableWrap" class="table-wrap">
+          <table class="compare-table">
+            <thead id="compareTableHead"></thead>
+            <tbody id="compareTableBody"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="modal-foot">
-        <button id="clearHistoryBtn" class="btn-ghost" type="button">Clear Log</button>
-        <button id="doneModalBtn" class="btn-primary" type="button">Done</button>
+        <button id="clearHistoryBtn" class="btn-outline" type="button">Clear Session Log</button>
+        <button id="printBenchmarkBtn" class="btn-outline" type="button">Print A4</button>
+        <button id="doneModalBtn" class="btn-navy" type="button">Done</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Dead-Draw Notice (Egyptian Arabic, RTL) -->
+  <div id="deadDrawNotice" class="draw-notice" dir="rtl" role="status" aria-live="polite">
+    <div class="draw-notice-body">
+      <span class="draw-notice-dot"></span>
+      <div class="draw-notice-text">
+        <strong>اللعبة اتقفلت — تعادل مضمون</strong>
+        <span>مفيش حد هيكسب خلاص، كمّل لو حابب أو ابدأ جولة جديدة.</span>
+      </div>
+    </div>
+    <div class="draw-notice-actions">
+      <button id="deadDrawNewBtn" class="draw-notice-btn" type="button">جولة جديدة</button>
+      <button id="deadDrawCloseBtn" class="draw-notice-close" type="button" aria-label="إغلاق">&times;</button>
     </div>
   </div>
 

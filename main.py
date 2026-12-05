@@ -4,9 +4,21 @@ import mimetypes
 import socket
 import threading
 import time
+import tracemalloc
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from problem import (
+    COMPUTER,
+    HUMAN,
+    WINNING_LINES,
+    check_winner,
+    construct_path,
+    flip_perspective,
+    get_neighbors,
+    is_goal,
+)
 
 try:
     from BFS import bfs_best_move
@@ -43,22 +55,12 @@ BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 ALGO_LOCK = threading.Lock()
 
-HUMAN = "X"
-COMPUTER = "O"
-
 FAVICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-    '<rect width="64" height="64" rx="14" fill="#171614"/>'
-    '<text x="10" y="43" font-family="monospace" font-size="30" font-weight="700" fill="#e96b49">X</text>'
-    '<text x="33" y="43" font-family="monospace" font-size="30" font-weight="700" fill="#54a8c9">O</text>'
+    '<rect width="64" height="64" rx="14" fill="#ffde02"/>'
+    '<text x="9" y="43" font-family="sans-serif" font-size="28" font-weight="800" fill="#103573">OX</text>'
     "</svg>"
 ).encode("utf-8")
-
-WINNING_LINES = (
-    (0, 1, 2), (3, 4, 5), (6, 7, 8),
-    (0, 3, 6), (1, 4, 7), (2, 5, 8),
-    (0, 4, 8), (2, 4, 6),
-)
 
 ALGORITHMS = [
     {
@@ -97,7 +99,7 @@ ALGORITHMS = [
     {
         "id": "IDS",
         "name": "Iterative Deepening Search",
-        "owner": "Nour & Mostafa",
+        "owner": "Mariam Zaki",
         "type": "Uninformed",
         "structure": "Repeated DLS",
         "optimal": "Yes",
@@ -119,6 +121,11 @@ ALGORITHMS = [
 ]
 
 
+TEAM_ROLES = {
+    "gui": "Nour",
+    "problem_setup": "Mostafa",
+}
+
 def is_algo_ready(algo_id):
     registry = {
         "BFS": bfs_best_move,
@@ -130,14 +137,6 @@ def is_algo_ready(algo_id):
     return registry.get(algo_id) is not None
 
 
-def check_winner(board):
-    for line in WINNING_LINES:
-        a, b, c = line
-        if board[a] and board[a] == board[b] == board[c]:
-            return board[a], list(line)
-    if "" not in board:
-        return "Draw", None
-    return None, None
 
 
 def supports_arg(fn, arg_name):
@@ -153,52 +152,66 @@ def unpack_result(result):
     return result, {}
 
 
-def run_algorithm(algo_id, board, dls_limit=3):
-    """Thread-safe adapter that executes any team algorithm and records telemetry."""
+def run_algorithm(algo_id, board, dls_limit=3, player=COMPUTER):
+    """Thread-safe adapter that executes any team algorithm and records time + peak RAM."""
+    working_board = flip_perspective(board) if player == HUMAN else list(board)
+
     with ALGO_LOCK:
-        start = time.perf_counter()
+        was_tracing = tracemalloc.is_tracing()
+        if not was_tracing:
+            tracemalloc.start()
+        tracemalloc.reset_peak()
+
         move = None
         extra = {}
+        try:
+            start = time.perf_counter()
 
-        if algo_id == "BFS" and bfs_best_move:
-            adapted = [None if c == "" else c for c in board]
-            if supports_arg(bfs_best_move, "return_stats"):
-                move, extra = unpack_result(bfs_best_move(adapted, return_stats=True))
-            else:
-                move = bfs_best_move(adapted)
-
-        elif algo_id == "DFS":
-            adapted = [" " if c == "" else c for c in board]
-            if dfs_move:
-                if supports_arg(dfs_move, "return_stats"):
-                    move, extra = unpack_result(dfs_move(adapted, return_stats=True))
+            if algo_id == "BFS" and bfs_best_move:
+                adapted = [None if c == "" else c for c in working_board]
+                if supports_arg(bfs_best_move, "return_stats"):
+                    move, extra = unpack_result(bfs_best_move(adapted, return_stats=True))
                 else:
-                    move = dfs_move(adapted)
-            elif dfs_legacy:
-                _, move = dfs_legacy(adapted, COMPUTER)
+                    move = bfs_best_move(adapted)
 
-        elif algo_id == "IDS" and ids_move:
-            if supports_arg(ids_move, "return_stats"):
-                move, extra = unpack_result(ids_move(board.copy(), return_stats=True))
-            else:
-                move = ids_move(board.copy())
+            elif algo_id == "DFS":
+                adapted = [" " if c == "" else c for c in working_board]
+                if dfs_move:
+                    if supports_arg(dfs_move, "return_stats"):
+                        move, extra = unpack_result(dfs_move(adapted, return_stats=True))
+                    else:
+                        move = dfs_move(adapted)
+                elif dfs_legacy:
+                    _, move = dfs_legacy(adapted, COMPUTER)
 
-        elif algo_id == "DLS" and dls_move:
-            kwargs = {}
-            if supports_arg(dls_move, "limit"):
-                kwargs["limit"] = dls_limit
-            if supports_arg(dls_move, "return_stats"):
-                kwargs["return_stats"] = True
-            move, extra = unpack_result(dls_move(board.copy(), **kwargs))
-            extra.setdefault("depth", dls_limit)
+            elif algo_id == "IDS" and ids_move:
+                if supports_arg(ids_move, "return_stats"):
+                    move, extra = unpack_result(ids_move(working_board.copy(), return_stats=True))
+                else:
+                    move = ids_move(working_board.copy())
 
-        elif algo_id == "Greedy" and greedy_move:
-            if supports_arg(greedy_move, "return_stats"):
-                move, extra = unpack_result(greedy_move(board.copy(), return_stats=True))
-            else:
-                move = greedy_move(board.copy())
+            elif algo_id == "DLS" and dls_move:
+                kwargs = {}
+                if supports_arg(dls_move, "limit"):
+                    kwargs["limit"] = dls_limit
+                if supports_arg(dls_move, "return_stats"):
+                    kwargs["return_stats"] = True
+                move, extra = unpack_result(dls_move(working_board.copy(), **kwargs))
+                extra.setdefault("depth", dls_limit)
 
-        elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            elif algo_id == "Greedy" and greedy_move:
+                if supports_arg(greedy_move, "return_stats"):
+                    move, extra = unpack_result(greedy_move(working_board.copy(), return_stats=True))
+                else:
+                    move = greedy_move(working_board.copy())
+
+            elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            _, peak_bytes = tracemalloc.get_traced_memory()
+        finally:
+            if not was_tracing:
+                tracemalloc.stop()
+
+        memory_kb = round(peak_bytes / 1024.0, 2)
 
     if not isinstance(move, int) or not (0 <= move < 9) or board[move] != "":
         move = None
@@ -207,6 +220,7 @@ def run_algorithm(algo_id, board, dls_limit=3):
         "time_ms": elapsed_ms,
         "nodes": extra.get("nodes"),
         "depth": extra.get("depth"),
+        "memory_kb": memory_kb,
     }
 
 
@@ -222,6 +236,15 @@ class GameHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def read_json_body(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > 16384:
+            raise ValueError("Invalid body size")
+        payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Payload must be a JSON object")
+        return payload
 
     def serve_static(self, file_path):
         if not file_path.exists() or not file_path.is_file():
@@ -254,7 +277,7 @@ class GameHandler(BaseHTTPRequestHandler):
 
         if path == "/api/status":
             items = [dict(a, ready=is_algo_ready(a["id"])) for a in ALGORITHMS]
-            self.send_json({"algorithms": items})
+            self.send_json({"algorithms": items, "roles": TEAM_ROLES})
             return
 
         if path in ("/", "/index.html"):
@@ -268,34 +291,64 @@ class GameHandler(BaseHTTPRequestHandler):
             self.send_error(403)
 
     def do_POST(self):
-        if self.path.split("?", 1)[0] != "/api/move":
-            self.send_error(404)
+        path = self.path.split("?", 1)[0]
+        if path not in ("/api/move", "/api/benchmark"):
+            self.send_json({"error": f"Unknown endpoint: {path}"}, status=404)
             return
 
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > 16384:
-                raise ValueError("Invalid body size")
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
-            if not isinstance(payload, dict):
-                raise ValueError("Payload must be a JSON object")
+            payload = self.read_json_body()
         except (ValueError, json.JSONDecodeError):
             self.send_json({"error": "Invalid JSON payload"}, status=400)
             return
 
-        algo_id = payload.get("algorithm", "IDS")
         board = payload.get("board", [""] * 9)
+        if not isinstance(board, list) or len(board) != 9:
+            self.send_json({"error": "Board must be a 9-element list"}, status=400)
+            return
+        board = [c if c in (HUMAN, COMPUTER) else "" for c in board]
+
+        player = payload.get("player", COMPUTER)
+        if player not in (HUMAN, COMPUTER):
+            player = COMPUTER
 
         try:
             dls_limit = max(1, min(9, int(payload.get("dls_limit", 3))))
         except (TypeError, ValueError):
             dls_limit = 3
 
-        if not isinstance(board, list) or len(board) != 9:
-            self.send_json({"error": "Board must be a 9-element list"}, status=400)
+        if path == "/api/benchmark":
+            winner, _ = check_winner(board)
+            if winner is not None:
+                self.send_json({"error": "Round is already finished — reset or undo to benchmark"}, status=400)
+                return
+
+            results = []
+            for algo in ALGORITHMS:
+                if not is_algo_ready(algo["id"]):
+                    continue
+                move, stats = run_algorithm(algo["id"], board, dls_limit=dls_limit, player=player)
+                results.append({
+                    "id": algo["id"],
+                    "name": algo["name"],
+                    "move": move,
+                    "time_ms": stats["time_ms"],
+                    "nodes": stats["nodes"],
+                    "depth": stats["depth"],
+                    "memory_kb": stats["memory_kb"],
+                    "space_comp": algo["space"],
+                    "time_comp": algo["time"],
+                })
+
+            self.send_json({
+                "empty_cells": board.count(""),
+                "player": player,
+                "results": results,
+            })
             return
 
-        board = [c if c in (HUMAN, COMPUTER) else "" for c in board]
+        # /api/move
+        algo_id = payload.get("algorithm", "IDS")
         if not is_algo_ready(algo_id):
             self.send_json({"error": f"{algo_id}.py is not added yet"}, status=400)
             return
@@ -307,13 +360,13 @@ class GameHandler(BaseHTTPRequestHandler):
                 "board": board,
                 "winner": winner,
                 "winning_line": line,
-                "stats": {"time_ms": 0.0, "nodes": 0, "depth": 0},
+                "stats": {"time_ms": 0.0, "nodes": 0, "depth": 0, "memory_kb": 0.0},
             })
             return
 
-        move, stats = run_algorithm(algo_id, board, dls_limit=dls_limit)
+        move, stats = run_algorithm(algo_id, board, dls_limit=dls_limit, player=player)
         if move is not None:
-            board[move] = COMPUTER
+            board[move] = player
 
         winner, line = check_winner(board)
         self.send_json({
