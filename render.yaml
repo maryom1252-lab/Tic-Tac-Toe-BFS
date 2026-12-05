@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: tic-tac-toe-search-lab
+    runtime: python
+    plan: free
+    buildCommand: "echo No external dependencies"
+    startCommand: "python main.py"

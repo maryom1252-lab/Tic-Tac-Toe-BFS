@@ -1,3 +1,6 @@
+import os
+import sys
+import types
 import inspect
 import json
 import mimetypes
@@ -16,9 +19,24 @@ from problem import (
     check_winner,
     construct_path,
     flip_perspective,
+    format_move,
+    initial_state,
     get_neighbors,
     is_goal,
 )
+
+# Headless server fallback: allow importing team files that import tkinter on Linux servers
+try:
+    import tkinter  # noqa: F401
+except Exception:
+    class _DummyTkModule(types.ModuleType):
+        def __getattr__(self, name):
+            return type(name, (), {"__init__": lambda self, *a, **kw: None})
+
+    _tk_stub = _DummyTkModule("tkinter")
+    _tk_stub.messagebox = _DummyTkModule("tkinter.messagebox")
+    sys.modules["tkinter"] = _tk_stub
+    sys.modules["tkinter.messagebox"] = _tk_stub.messagebox
 
 try:
     from BFS import bfs_best_move
@@ -292,7 +310,7 @@ class GameHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path not in ("/api/move", "/api/benchmark"):
+        if path not in ("/api/move", "/api/benchmark", "/api/inspect", "/api/trace"):
             self.send_json({"error": f"Unknown endpoint: {path}"}, status=404)
             return
 
@@ -316,6 +334,128 @@ class GameHandler(BaseHTTPRequestHandler):
             dls_limit = max(1, min(9, int(payload.get("dls_limit", 3))))
         except (TypeError, ValueError):
             dls_limit = 3
+
+        if path == "/api/inspect":
+            next_player = payload.get("next_player", player)
+            if next_player not in (HUMAN, COMPUTER):
+                next_player = player
+
+            winner, win_line = check_winner(board)
+            raw_neighbors = get_neighbors(board, next_player)
+            neighbors_out = []
+            for idx, nb in raw_neighbors:
+                nb_win, _ = check_winner(nb)
+                neighbors_out.append({
+                    "move": idx,
+                    "label": format_move(idx),
+                    "is_goal": is_goal(nb),
+                    "winner": nb_win,
+                })
+
+            raw_history = payload.get("history", [])
+            sim = initial_state()
+            came_from = {}
+            valid_hist = isinstance(raw_history, list) and len(raw_history) > 0
+            if valid_hist:
+                for step in raw_history:
+                    if not isinstance(step, dict):
+                        valid_hist = False
+                        break
+                    s_idx = step.get("index")
+                    s_sym = step.get("player")
+                    if isinstance(s_idx, int) and 0 <= s_idx < 9 and s_sym in (HUMAN, COMPUTER) and sim[s_idx] == "":
+                        prev_t = tuple(sim)
+                        sim[s_idx] = s_sym
+                        came_from[tuple(sim)] = (prev_t, s_idx)
+                    else:
+                        valid_hist = False
+                        break
+
+            path_steps = []
+            if valid_hist and sim == board:
+                reconstructed = construct_path(came_from, sim)
+                for step_num, (mv, st_board) in enumerate(reconstructed, start=1):
+                    path_steps.append({
+                        "step": step_num,
+                        "move": mv,
+                        "player": st_board[mv],
+                        "label": format_move(mv),
+                    })
+
+            self.send_json({
+                "owner": TEAM_ROLES.get("problem_setup", "Mostafa"),
+                "is_goal": is_goal(board),
+                "is_goal_x": is_goal(board, HUMAN),
+                "is_goal_o": is_goal(board, COMPUTER),
+                "winner": winner,
+                "winning_line": win_line,
+                "next_player": next_player,
+                "empty_cells": board.count(""),
+                "neighbor_count": len(neighbors_out),
+                "neighbors": neighbors_out,
+                "path": path_steps,
+            })
+            return
+
+        if path == "/api/trace":
+            algo_id = payload.get("algorithm", "IDS")
+            algo_meta = next((a for a in ALGORITHMS if a["id"] == algo_id), ALGORITHMS[0])
+            winner, _ = check_winner(board)
+
+            chosen_move = None
+            stats = {"time_ms": 0.0, "nodes": 0, "depth": 0, "memory_kb": 0.0}
+            if winner is None and is_algo_ready(algo_id):
+                chosen_move, stats = run_algorithm(algo_id, board, dls_limit=dls_limit, player=player)
+
+            opp = HUMAN if player == COMPUTER else COMPUTER
+            d1_nodes = []
+            for mv1, b1 in get_neighbors(board, player):
+                w1, _ = check_winner(b1)
+                d2_nodes = []
+                cutoff = (algo_id == "DLS" and dls_limit <= 1 and w1 is None)
+                if w1 is None and not cutoff:
+                    for mv2, b2 in get_neighbors(b1, opp):
+                        w2, _ = check_winner(b2)
+                        d2_nodes.append({
+                            "move": mv2,
+                            "label": format_move(mv2),
+                            "board": b2,
+                            "winner": w2,
+                            "is_goal": is_goal(b2),
+                        })
+                d1_nodes.append({
+                    "move": mv1,
+                    "label": format_move(mv1),
+                    "board": b1,
+                    "winner": w1,
+                    "is_goal": is_goal(b1),
+                    "is_chosen": (mv1 == chosen_move),
+                    "cutoff": cutoff,
+                    "children": d2_nodes,
+                })
+
+            frontier_map = {
+                "BFS": "Queue (FIFO) — expands all Depth-1 nodes before visiting Depth-2",
+                "DFS": "Stack (LIFO) — dives fully down the first branch before backtracking",
+                "DLS": f"Limited Stack — stops expanding past depth limit l = {dls_limit}",
+                "IDS": "Repeated DLS — runs l = 1, 2, ... until the optimal solution depth",
+                "Greedy": "Priority Heuristic h(n) — picks the highest immediate heuristic score",
+            }
+
+            self.send_json({
+                "algorithm": algo_id,
+                "name": algo_meta["name"],
+                "structure": algo_meta["structure"],
+                "frontier_desc": frontier_map.get(algo_id, algo_meta["structure"]),
+                "player": player,
+                "opponent": opp,
+                "dls_limit": dls_limit,
+                "root": {"board": board, "winner": winner, "is_goal": is_goal(board)},
+                "chosen_move": chosen_move,
+                "stats": stats,
+                "children": d1_nodes,
+            })
+            return
 
         if path == "/api/benchmark":
             winner, _ = check_winner(board)
@@ -391,9 +531,12 @@ def main():
         print("Error: web/index.html not found.")
         return
 
-    port = find_free_port(8080)
-    server = ThreadingHTTPServer(("127.0.0.1", port), GameHandler)
-    url = f"http://127.0.0.1:{server.server_address[1]}"
+    env_port = os.environ.get("PORT")
+    is_cloud = env_port is not None
+    host = "0.0.0.0" if is_cloud else "127.0.0.1"
+    port = int(env_port) if is_cloud else find_free_port(8080)
+    server = ThreadingHTTPServer((host, port), GameHandler)
+    url = f"http://{host}:{server.server_address[1]}"
 
     ready = [a["id"] for a in ALGORITHMS if is_algo_ready(a["id"])]
     pending = [a["id"] for a in ALGORITHMS if not is_algo_ready(a["id"])]
@@ -407,7 +550,8 @@ def main():
     print("  Press Ctrl+C to stop.")
     print("=" * 46)
 
-    threading.Timer(0.35, lambda: webbrowser.open(url)).start()
+    if not is_cloud:
+        threading.Timer(0.35, lambda: webbrowser.open(url)).start()
 
     try:
         server.serve_forever()

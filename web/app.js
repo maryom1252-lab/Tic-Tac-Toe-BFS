@@ -42,6 +42,11 @@
     deadDrawNotified: false,
     modalTab: "benchmark",
     soundEnabled: true,
+    aiDelay: 380,
+    moveSequence: [],
+    boardVotes: null,
+    roles: {},
+    replaying: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -53,6 +58,28 @@
   function formatRam(kb) {
     if (typeof kb !== "number") return "—";
     return kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb.toFixed(1)} KB`;
+  }
+
+  function emitLabState() {
+    window.dispatchEvent(new CustomEvent("ox:statechange"));
+  }
+
+  function animateMetric(el, targetNum, formatter) {
+    if (!el) return;
+    if (typeof targetNum !== "number" || Number.isNaN(targetNum) || reducedMotion) {
+      el.textContent = typeof targetNum === "number" ? formatter(targetNum) : "\u2014";
+      return;
+    }
+    const dur = 240;
+    const start = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = formatter(targetNum * eased);
+      if (p < 1) requestAnimationFrame(tick);
+      else el.textContent = formatter(targetNum);
+    };
+    requestAnimationFrame(tick);
   }
 
   function setAdvisor(msg) {
@@ -248,11 +275,16 @@
     if (state.winningLine && state.winner) {
       drawWinningLine(state.winningLine, state.winner);
     }
+    window.__OX_PRO__?.decorateBoard?.();
   }
 
-  function placeAnimatedMark(index, symbol) {
+  function placeAnimatedMark(index, symbol, trackMove = true) {
     state.board[index] = symbol;
     state.lastMoveIndex = index;
+    if (trackMove) {
+      state.moveSequence.push({ index, player: symbol });
+      state.boardVotes = null;
+    }
 
     const cells = $("boardGrid").children;
     for (let i = 0; i < 9; i++) {
@@ -268,6 +300,10 @@
     if (state.inspectMode) {
       cell.classList.add("is-last-move");
       cell.insertAdjacentHTML("beforeend", `<span class="last-badge">LAST</span>`);
+    }
+    if (trackMove) {
+      window.__OX_PRO__?.decorateBoard?.();
+      emitLabState();
     }
   }
 
@@ -382,6 +418,7 @@
     }
     updateScoreboard();
     updateUndoButton();
+    emitLabState();
   }
 
   // --- Backend AI Move ---
@@ -466,6 +503,7 @@
       board: [...state.board],
       lastMoveIndex: state.lastMoveIndex,
       pvpTurn: currentPlayer,
+      moveSequence: state.moveSequence.slice(),
     });
 
     placeAnimatedMark(index, currentPlayer);
@@ -503,6 +541,7 @@
     state.undoStack.push({
       board: [...state.board],
       lastMoveIndex: state.lastMoveIndex,
+      moveSequence: state.moveSequence.slice(),
     });
 
     placeAnimatedMark(index, "X");
@@ -530,6 +569,8 @@
     state.sessionId += 1;
     state.board = [...prev.board];
     state.lastMoveIndex = prev.lastMoveIndex;
+    state.moveSequence = Array.isArray(prev.moveSequence) ? prev.moveSequence.slice() : [];
+    state.boardVotes = null;
     state.gameOver = false;
     state.winner = null;
     state.winningLine = null;
@@ -556,6 +597,7 @@
 
     updateScoreboard();
     updateUndoButton();
+    emitLabState();
     showToast("Undid last move");
   }
 
@@ -583,7 +625,7 @@
     setStatus(`Next: ${nextAlgo} (${state.aiTurn})`);
 
     if (state.aiRunning) {
-      state.aiTimer = setTimeout(runOneAiStep, 380);
+      state.aiTimer = setTimeout(runOneAiStep, state.aiDelay || 380);
     }
   }
 
@@ -607,9 +649,9 @@
     const m = formatRam(stats.memory_kb);
     const d = stats.depth !== null && stats.depth !== undefined ? String(stats.depth) : "—";
 
-    $("metricTime").textContent = t;
-    $("metricNodes").textContent = n;
-    $("metricMem").textContent = m;
+    animateMetric($("metricTime"), stats.time_ms, (v) => `${v.toFixed(1)} ms`);
+    animateMetric($("metricNodes"), stats.nodes, (v) => Math.round(v).toLocaleString());
+    animateMetric($("metricMem"), stats.memory_kb, (v) => formatRam(v));
     $("metricDepth").textContent = d;
 
     if (moveIdx !== null && moveIdx !== undefined) {
@@ -861,6 +903,9 @@
     state.board = Array(9).fill("");
     state.lastMoveIndex = null;
     state.undoStack = [];
+    state.moveSequence = [];
+    state.boardVotes = null;
+    window.__OX_PRO__?.stopReplay?.(true);
     state.lastOutcome = null;
     state.gameOver = false;
     state.thinking = false;
@@ -891,6 +936,7 @@
     } else {
       setStatus(`Ready: ${state.aiX} (X) vs ${state.aiO} (O)`);
     }
+    emitLabState();
   }
 
   function setMode(newMode) {
@@ -1131,6 +1177,7 @@
       $("inspectBtn").classList.toggle("is-toggled", state.inspectMode);
       $("inspectBanner").classList.toggle("hidden", !state.inspectMode);
       rebuildBoardDOM();
+      emitLabState();
     });
 
     $("soundBtn").addEventListener("click", () => {
@@ -1172,6 +1219,7 @@
       const res = await fetch("/api/status");
       const data = await res.json();
       state.algorithms = data.algorithms || [];
+      state.roles = data.roles || {};
       const readyCount = state.algorithms.filter((a) => a.ready).length;
       if ($("sidebarEngineStatus")) {
         $("sidebarEngineStatus").textContent = `${readyCount}/${state.algorithms.length} Engines Active`;
@@ -1187,11 +1235,91 @@
       rebuildBoardDOM();
       updateScoreboard();
       updateUndoButton();
+      emitLabState();
     } catch {
       if ($("sidebarEngineStatus")) $("sidebarEngineStatus").textContent = "Server Offline";
       showToast("Could not connect to Python server");
     }
   }
+
+  window.__OX_LAB__ = {
+    getState: () => state,
+    cellCoord,
+    formatRam,
+    showToast,
+    setAdvisor,
+    rebuildBoard: () => rebuildBoardDOM(),
+    playCell: (idx) => handleCellClick(idx),
+    setAiDelay: (ms) => { state.aiDelay = ms; },
+    setBoardVotes: (votes) => {
+      state.boardVotes = votes;
+      rebuildBoardDOM();
+      emitLabState();
+    },
+    setDlsLimit: (lvl) => {
+      state.dlsLimit = Math.max(1, Math.min(6, Number(lvl) || 3));
+      renderDlsLevels();
+      emitLabState();
+    },
+    loadPreset: (preset) => {
+      window.__OX_PRO__?.stopReplay?.(true);
+      stopAiLoop();
+      if (state.mode !== "human") setMode("human");
+      state.sessionId += 1;
+      state.board = [...preset.board];
+      state.moveSequence = (preset.history || []).map((s) => ({ ...s }));
+      state.lastMoveIndex = state.moveSequence.length
+        ? state.moveSequence[state.moveSequence.length - 1].index
+        : null;
+      state.undoStack = [];
+      state.gameOver = false;
+      state.thinking = false;
+      state.winner = null;
+      state.winningLine = null;
+      state.boardVotes = null;
+      state.deadDrawNotified = false;
+      hideDeadDrawNotice();
+      $("winOverlay").innerHTML = "";
+      if (preset.dlsLimit) {
+        state.dlsLimit = preset.dlsLimit;
+        renderDlsLevels();
+      }
+      if (preset.algo && state.algorithms.some((a) => a.id === preset.algo && a.ready)) {
+        state.currentAlgo = preset.algo;
+        renderAlgoTabs();
+        updateAlgoSpecById(preset.algo);
+        updateDlsVisibility();
+      }
+      rebuildBoardDOM();
+      setBoardDisabled(false);
+      updateScoreboard();
+      updateUndoButton();
+      setStatus(`Preset loaded: ${preset.title} (${preset.turn} to play)`);
+      setAdvisor(preset.note);
+      showToast(`Loaded preset: ${preset.title}`);
+      emitLabState();
+    },
+    renderReplayFrame: (boardArr, lastIdx, winLine, winner) => {
+      state.board = [...boardArr];
+      state.lastMoveIndex = lastIdx;
+      state.winningLine = winLine;
+      state.winner = winner;
+      $("winOverlay").innerHTML = "";
+      rebuildBoardDOM(lastIdx);
+      setBoardDisabled(true);
+    },
+    restoreAfterReplay: (snap) => {
+      state.board = [...snap.board];
+      state.lastMoveIndex = snap.lastMoveIndex;
+      state.winningLine = snap.winningLine;
+      state.winner = snap.winner;
+      state.gameOver = snap.gameOver;
+      $("winOverlay").innerHTML = "";
+      rebuildBoardDOM();
+      setBoardDisabled(state.gameOver || state.mode === "ai_vs_ai");
+      emitLabState();
+    },
+  };
 
   init();
 })();
