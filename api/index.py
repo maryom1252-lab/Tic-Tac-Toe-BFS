@@ -1,8 +1,8 @@
-"""Vercel Python Serverless entrypoint wrapping main.GameHandler."""
+"""Hardened Vercel Python Serverless entrypoint wrapping main.GameHandler."""
 
 import sys
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -16,12 +16,15 @@ class handler(main.GameHandler):
         parsed = urlsplit(self.path)
         qs = parse_qs(parsed.query)
         if "__path" in qs and qs["__path"]:
-            real_path = qs["__path"][0]
+            real_path = unquote(qs["__path"][0])
+            if "\x00" in real_path or ".." in real_path or "\\" in real_path:
+                self.path = "/__forbidden__"
+                return
             if not real_path.startswith("/"):
                 real_path = "/" + real_path
             self.path = real_path
         elif parsed.path in ("/api/index", "/api/index.py"):
-            self.path = "/"
+            self.path = "/__not_found__"
 
     def do_GET(self):
         self._restore_rewritten_path()

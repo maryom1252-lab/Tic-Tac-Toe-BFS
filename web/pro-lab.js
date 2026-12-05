@@ -3,6 +3,7 @@
   window.__OX_PRO_INIT__ = true;
 
   const $ = (id) => document.getElementById(id);
+  const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const lab = () => window.__OX_LAB__;
 
   const PRESETS = [
@@ -250,7 +251,7 @@
         <div class="pi-head">
           <div class="pi-title">
             <span>problem.py Live Inspector</span>
-            <span class="pi-owner-pill">Owner: ${data.owner}</span>
+            <span class="pi-owner-pill">Owner: ${escapeHtml(data.owner)}</span>
           </div>
           <span class="pi-goal-pill ${data.is_goal ? "is-true" : ""}">${goalLabel}</span>
         </div>
@@ -631,11 +632,18 @@
         : "Terminal board";
 
       $("treeMetaBar").innerHTML = `
-        <span><strong>${data.name}</strong> \u2014 ${data.frontier_desc}</span>
+        <span><strong>${escapeHtml(data.name)}</strong> \u2014 ${escapeHtml(data.frontier_desc)}</span>
         <span><strong>Frontier:</strong> [${frontierList}] &nbsp;|&nbsp; ${statsStr}</span>`;
       renderTreeSvg();
     } catch (err) {
-      $("treeMetaBar").innerHTML = `<span style="color:var(--pro-rose)">${err.message || "Error loading search tree"}</span>`;
+      const _mb = $("treeMetaBar");
+      if (_mb) {
+        _mb.textContent = "";
+        const _sp = document.createElement("span");
+        _sp.style.color = "var(--pro-rose)";
+        _sp.textContent = err.message || "Error loading search tree";
+        _mb.appendChild(_sp);
+      }
     }
   }
 

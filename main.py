@@ -561,5 +561,170 @@ def main():
         server.server_close()
 
 
+
+# === SECURITY_HARDENING_START ===
+import io as _sec_io
+from urllib.parse import unquote as _sec_unquote, urlsplit as _sec_urlsplit
+
+_MAX_BODY_BYTES = 16 * 1024
+_MAX_DRAIN_BYTES = 4 * 1024 * 1024
+_SEC_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+_orig_end_headers = GameHandler.end_headers
+_orig_do_GET = GameHandler.do_GET
+_orig_do_POST = GameHandler.do_POST
+
+
+def _sec_send_json(handler, obj, status=400):
+    body = json.dumps(obj).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def _hardened_end_headers(self):
+    self.send_header("X-Content-Type-Options", "nosniff")
+    self.send_header("X-Frame-Options", "DENY")
+    self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+    self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    self.send_header("Content-Security-Policy", _SEC_CSP)
+    return _orig_end_headers(self)
+
+
+def _hardened_do_GET(self):
+    raw_path = _sec_urlsplit(self.path).path
+    decoded = _sec_unquote(raw_path)
+    if "\x00" in decoded or ".." in decoded or "\\" in decoded:
+        _sec_send_json(self, {"error": "Forbidden"}, 403)
+        return
+    if decoded not in ("/", "/favicon.ico", "/api/status"):
+        rel = decoded.lstrip("/")
+        web_root = (Path(__file__).resolve().parent / "web").resolve()
+        candidate = (web_root / rel).resolve()
+        try:
+            inside_web = candidate.is_relative_to(web_root)
+        except AttributeError:
+            inside_web = str(candidate).startswith(str(web_root))
+        if not inside_web or not candidate.is_file():
+            _sec_send_json(self, {"error": "Not found"}, 404)
+            return
+    return _orig_do_GET(self)
+
+
+def _hardened_do_POST(self):
+    path = _sec_urlsplit(self.path).path
+    if path not in ("/api/move", "/api/benchmark", "/api/inspect", "/api/trace"):
+        _sec_send_json(self, {"error": "Not found"}, 404)
+        return
+
+    try:
+        length = int(self.headers.get("Content-Length", "0"))
+    except ValueError:
+        _sec_send_json(self, {"error": "Invalid Content-Length"}, 400)
+        return
+
+    if length < 0:
+        _sec_send_json(self, {"error": "Invalid Content-Length"}, 400)
+        return
+
+    if length > _MAX_BODY_BYTES:
+        # Drain moderate oversized payloads so TCP peer cleanly reads HTTP 413 without RST
+        if length <= _MAX_DRAIN_BYTES:
+            rem = length
+            while rem > 0:
+                chunk = self.rfile.read(min(rem, 65536))
+                if not chunk:
+                    break
+                rem -= len(chunk)
+        _sec_send_json(self, {"error": "Payload too large"}, 413)
+        self.close_connection = True
+        return
+
+    raw_body = self.rfile.read(length) if length > 0 else b""
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        _sec_send_json(self, {"error": "Invalid JSON payload"}, 400)
+        return
+
+    if not isinstance(payload, dict):
+        _sec_send_json(self, {"error": "Invalid JSON payload"}, 400)
+        return
+
+    board = payload.get("board")
+    if not isinstance(board, list) or len(board) != 9:
+        _sec_send_json(self, {"error": "Board must be a 9-element list"}, 400)
+        return
+    if not all(isinstance(c, str) and c in ("", HUMAN, COMPUTER) for c in board):
+        _sec_send_json(self, {"error": "Board cells must be 'X', 'O', or ''"}, 400)
+        return
+
+    if "player" in payload:
+        pl = payload["player"]
+        if not isinstance(pl, str) or pl not in (HUMAN, COMPUTER):
+            _sec_send_json(self, {"error": "Invalid player"}, 400)
+            return
+
+    if path == "/api/inspect" and "next_player" in payload:
+        np = payload["next_player"]
+        if not isinstance(np, str) or np not in (HUMAN, COMPUTER):
+            _sec_send_json(self, {"error": "Invalid next_player"}, 400)
+            return
+
+    known_ids = {a["id"] for a in ALGORITHMS}
+    if path == "/api/move":
+        alg = payload.get("algorithm")
+        if not isinstance(alg, str) or alg not in known_ids:
+            _sec_send_json(self, {"error": "Unknown algorithm"}, 400)
+            return
+        if not is_algo_ready(alg):
+            _sec_send_json(self, {"error": f"{alg} algorithm is not available yet"}, 400)
+            return
+    elif path == "/api/trace" and "algorithm" in payload:
+        alg = payload["algorithm"]
+        if not isinstance(alg, str) or alg not in known_ids:
+            _sec_send_json(self, {"error": "Unknown algorithm"}, 400)
+            return
+
+    if "dls_limit" in payload:
+        try:
+            lim = int(payload["dls_limit"])
+        except Exception:
+            lim = 3
+        payload["dls_limit"] = max(1, min(9, lim))
+
+    clean_bytes = json.dumps(payload).encode("utf-8")
+    self.rfile = _sec_io.BytesIO(clean_bytes)
+    if "Content-Length" in self.headers:
+        self.headers.replace_header("Content-Length", str(len(clean_bytes)))
+    else:
+        self.headers.add_header("Content-Length", str(len(clean_bytes)))
+
+    try:
+        return _orig_do_POST(self)
+    except Exception:
+        _sec_send_json(self, {"error": "Internal server error"}, 500)
+
+
+GameHandler.server_version = "OX-Lab"
+GameHandler.sys_version = ""
+GameHandler.end_headers = _hardened_end_headers
+GameHandler.do_GET = _hardened_do_GET
+GameHandler.do_POST = _hardened_do_POST
+# === SECURITY_HARDENING_END ===
+
+
 if __name__ == "__main__":
     main()
