@@ -1,0 +1,63 @@
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap");
+
+.pro-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--pro-border, rgba(16, 53, 115, 0.16));
+  background: var(--pro-surface, #ffffff);
+  color: var(--pro-text, #0f2242);
+  font-family: "Cairo", inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.pro-lang-btn:hover {
+  border-color: var(--pro-navy, #103573);
+  transform: translateY(-1px);
+}
+.pro-lang-btn.is-ar {
+  background: #103573;
+  color: #ffde02;
+  border-color: #103573;
+}
+html[data-theme="dark"] .pro-lang-btn.is-ar {
+  background: #ffde02;
+  color: #0e1a33;
+  border-color: #ffde02;
+}
+
+/* RTL Layout & Arabic Typography */
+html[dir="rtl"] body {
+  font-family: "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+/* Keep 3x3 board coordinates, winning strike overlay, SVG tree & path arrows strictly LTR */
+html[dir="rtl"] #boardGrid,
+html[dir="rtl"] #boardStage,
+html[dir="rtl"] #winOverlay,
+html[dir="rtl"] .tree-canvas-wrap,
+html[dir="rtl"] .tree-svg,
+html[dir="rtl"] .pi-path-trail {
+  direction: ltr;
+}
+
+html[dir="rtl"] table th,
+html[dir="rtl"] table td {
+  text-align: right;
+}
+
+html[dir="rtl"] .tree-dot {
+  margin-right: 0;
+  margin-left: 5px;
+}
+
+html[dir="rtl"] .pro-strip-badge {
+  margin-left: 8px;
+}
